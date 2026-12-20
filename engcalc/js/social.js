@@ -208,7 +208,7 @@ vProj.addEventListener('drop', e => { const d = e.target.closest('#fdrop'); if (
 /* =================================================== MIND MAPS =================================================== */
 // "Calculator" and "Study life" open as a mind map: the group in the middle, a branch to every app
 const MAPS = {
-  hub: {title: 'Calculator', sub: 'Engineering tools', items: [['calc', 'Calculator', 'Scientific calculator with steps'], ['graph', 'Graphs', 'Plot functions in 2D and 3D'], ['solve', 'Solver', 'Equations, systems, matrices'], ['lab', 'Lab', 'MATLAB-style scripts and plots'], ['sim', 'Arduino', 'Code + 3D circuit simulator'], ['elec', 'Circuits', 'Solve electric circuits'], ['circuit', 'Logic', 'Logic gates and truth tables'], ['mech', 'Machine design', 'Shafts, gears, bearings…'], ['tools', 'Engineering tools', 'Units, constants, converters'], ['dev', 'Developer tools', 'Bases, bits, encoders'], ['notes', 'Notes', 'Handwriting with recognition']]},
+  hub: {title: 'Calculator', sub: 'Engineering tools', items: [['calc', 'Calculator', 'Scientific calculator with steps'], ['graph', 'Graphs', 'Plot functions in 2D and 3D'], ['solve', 'Solver', 'Equations, systems, matrices'], ['lab', 'Lab', 'MATLAB-style scripts and plots'], ['sim', 'Arduino', 'Code + 3D circuit simulator'], ['elec', 'Circuits', 'Solve electric circuits'], ['circuit', 'Logic', 'Logic gates and truth tables'], ['mech', 'Machine design', 'Shafts, gears, bearings…'], ['robo', 'Mobile robots', 'Wheel kinematics, ICR, odometry'], ['plc', 'PLC', 'Ladder logic, timers, PID'], ['tools', 'Engineering tools', 'Units, constants, converters'], ['dev', 'Developer tools', 'Bases, bits, encoders'], ['notes', 'Notes', 'Handwriting with recognition']]},
   study: {title: 'Study life', sub: 'Your study system', items: [['home', 'Today', 'Quests, level and what to study'], ['tasks', 'Tasks', 'To-do list with XP'], ['courses', 'Courses', 'Timetable, syllabus, exams'], ['calendar', 'Calendar', 'Classes, rooms, exams, deadlines'], ['focus', 'Focus', 'Pomodoro timer and study log'], ['stats', 'Stats', 'Charts and grades'], ['room', 'Study room', 'Study at one table with friends'], ['projects', 'Projects', 'Team chat, files, saved items'], ['me', 'Me', 'Character, university, settings']]}
 };
 const mapRO = {};
@@ -228,7 +228,7 @@ function layout(mm, still){
   const wide = W >= 700;
   let H, cx, cy, pos;
   if (wide){
-    H = Math.max(520, Math.min(720, W * 0.62)); cx = W / 2; cy = H / 2;
+    const more = Math.max(0, n - 11) * 40; H = Math.max(520, Math.min(720, W * 0.62) + more); cx = W / 2; cy = H / 2;
     const rx = W / 2 - 100, ry = H / 2 - 56;
     pos = nodes.map((_, i) => { const t = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + rx * Math.cos(t), cy + ry * Math.sin(t)]; });
   } else {

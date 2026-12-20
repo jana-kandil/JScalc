@@ -249,6 +249,63 @@ svg.eqv .o{fill:var(--panel)}
 #esvg .hit{fill:transparent;stroke:none}
 
 
+/* ----- mobile robots ----- */
+.rfig{max-width:560px}
+.rfig .rbg{fill:var(--panel)}
+.rfig .rax{stroke:var(--line);stroke-width:1;fill:none}
+.rfig .rpath{fill:none;stroke:var(--acc);stroke-width:2.4;stroke-linecap:round}
+.rfig .rstart{fill:var(--mut)}
+.rfig .ricr{fill:var(--g2)}
+.rfig .rray{stroke:var(--g2);stroke-dasharray:4 3;fill:none;opacity:.8}
+.rfig .rbody{fill:color-mix(in srgb,var(--acc) 18%,transparent);stroke:var(--ink);stroke-width:1.4}
+.rfig .rwh{fill:var(--ink);stroke:none}
+.rfig .rwh.rst{fill:var(--g1)}
+.rfig .rroll{stroke:var(--panel);stroke-width:1.4}
+.rfig .rdir{stroke:var(--ink);stroke-width:2;marker-end:none}
+.rfig .rvec{stroke:var(--acc);stroke-width:2;fill:none}
+.rfig .rarr{fill:var(--acc)}
+.rfig .rscale{stroke:var(--ink);stroke-width:2}
+.rfig .rmut{fill:var(--mut);font-size:11px}
+.rtool{margin:0 0 6px}
+/* ----- PLC ----- */
+.psrc{font-size:14px;line-height:1.55;min-height:180px;resize:vertical;white-space:pre;overflow-x:auto}
+.phelp{margin-top:10px;font-size:13px}.phelp summary{cursor:pointer;color:var(--mut);padding:4px 0}
+.ptbl{border-collapse:collapse;font-size:13px;margin:6px 0}.ptbl td,.ptbl th{border:1px solid var(--line);padding:3px 7px;text-align:center;vertical-align:top}.phelp .ptbl td{text-align:start}
+.ptbl .p1{color:var(--ans);font-weight:700}.ptbl .psep{border:0;padding:0 4px}
+.pctl{margin-bottom:8px}.prate{flex-direction:row;align-items:center;gap:6px}.prate .inp{min-height:36px;width:auto}
+.pio{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}.pio h4{margin:0 0 4px;font-size:13px;color:var(--mut)}
+.pbtns{display:flex;flex-wrap:wrap;gap:6px}
+.pin{display:flex;flex-direction:column;align-items:flex-start;min-height:46px;padding:4px 10px;font-size:12px;line-height:1.25}.pin span{color:var(--mut)}
+.pin[aria-pressed=true] span{color:inherit;opacity:.8}
+.pin[aria-pressed=true]{background:color-mix(in srgb,var(--g2) 30%,transparent);border-color:var(--g2)}
+.ppush{border-style:dashed;touch-action:none;user-select:none}
+.plamp{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:12px;background:var(--panel)}
+.plamp i{width:14px;height:14px;border-radius:50%;background:var(--line);display:inline-block}.plamp span{color:var(--mut)}
+.plamp.on i{background:#ffb02e;box-shadow:0 0 10px #ffb02e}
+.pld{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.plad{display:block;max-width:none}
+.plad text{font:11px var(--mono);fill:var(--ink);text-anchor:middle}
+.plad .pnm{fill:var(--mut);font-size:10px}.plad .pexp{text-anchor:start;fill:var(--mut);font-size:10.5px}.plad .prn{text-anchor:start;fill:var(--mut)}
+.plad .pop{font-weight:700}.plad .pbit{fill:var(--g2);font-weight:700}
+.plad .pw{stroke:var(--ink);stroke-width:1.6;fill:none}
+.plad .prail{stroke:var(--ink);stroke-width:3}
+.plad .pc{stroke:var(--ink);stroke-width:2.2;fill:none}
+.plad .pbx{fill:var(--panel);stroke:var(--ink);stroke-width:1.4}
+.plad .pon{stroke:#18b45b}.plad .pbx.pon{fill:color-mix(in srgb,#18b45b 16%,var(--panel))}
+.plad .phit{fill:transparent;cursor:pointer}
+.pst{margin-bottom:8px}
+.pfig{max-width:620px}.pfig text{font:11px var(--mono);fill:var(--ink)}
+.pfig .pgrid{stroke:var(--line);fill:none}
+.pfig .psp{stroke:var(--mut);stroke-dasharray:5 4;fill:none;stroke-width:1.4}
+.pfig .ppv{stroke:var(--acc);fill:none;stroke-width:2.2}
+.pfig .pu{stroke:#3d9bff;fill:none;stroke-width:1.6}
+.pfig .ppvt{fill:var(--acc)}.pfig .put{fill:#3d9bff}.pfig .pspt{fill:var(--mut)}
+#v-plc [hidden]{display:none!important}
+#pcalc{padding:12px 16px 40px}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.pcards .card .eq,.pcal{direction:ltr;background:var(--panel2);border-radius:8px;padding:6px 10px;margin-top:8px;line-height:1.7;font-size:14px}
+.pcal b{color:var(--ans)}
+@media (max-width:700px){.pio{grid-template-columns:1fr}}
 /* ----- machine design ----- */
 .mwrap{flex:1;display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);min-height:0}
 .mside{border-inline-end:1px solid var(--line);background:var(--panel);min-height:0;padding:10px 12px 30px}
@@ -1132,6 +1189,8 @@ body.study #angle{display:none}
   <button data-app="elec" aria-label="Circuits"><svg viewBox="0 0 24 24"><path d="M2 12h4l1.6-4 3 8 3-8 3 8 1.4-4h4"/></svg>Circuits</button>
   <button data-app="circuit"><svg viewBox="0 0 24 24"><path d="M3 8h5M3 16h5M8 5v14c5 0 8-3 8-7s-3-7-8-7zM16 12h5"/></svg>Logic</button>
   <button data-app="mech"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Mech</button>
+  <button data-app="robo" aria-label="Mobile robots"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="10" rx="3"/><path d="M12 7V4M10 4h4"/><circle cx="9.5" cy="12" r="1.2"/><circle cx="14.5" cy="12" r="1.2"/><path d="M3 15v-3M21 15v-3M7 20h2M15 20h2M8 17v3M16 17v3"/></svg>Robots</button>
+  <button data-app="plc" aria-label="PLC ladder logic"><svg viewBox="0 0 24 24"><path d="M4 3v18M20 3v18M4 8h4M10 6v4M13 6v4M13 8h2M16 8a2 2 0 1 0 0 .01M18 8h2M4 16h6M12 14v4M14 14v4M14 16h6"/></svg>PLC</button>
   <button data-app="tools"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.8-.7-.7-2.8z"/></svg>Tools</button>
   <button data-app="dev"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</button>
   <button data-app="notes"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4M13 20h7"/></svg>Notes</button>
@@ -1173,48 +1232,54 @@ body.study #angle{display:none}
   <section class="view" id="v-dev"></section>
   <section class="view" id="v-lab"></section>
   <section class="view" id="v-sim"></section>
+  <section class="view" id="v-robo"></section>
+  <section class="view" id="v-plc"></section>
   <div id="kbsheet" class="kb" aria-hidden="true"></div>
  </main>
 </div>
 <script src="vendor/math.js"></script>
 <script>window.math || document.write('<script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.3/lib/browser/math.js"><\/script>')</script>
-<script src="js/core.js?v=20261218b"></script>
-<script src="js/fracview.js?v=20261218b"></script>
+<script src="js/core.js?v=20261220a"></script>
+<script src="js/fracview.js?v=20261220a"></script>
 <script src="vendor/three.min.js"></script>
-<script src="js/space.js?v=20261218b"></script>
-<script src="js/logic.js?v=20261218b"></script>
-<script src="js/keyboard.js?v=20261218b"></script>
-<script src="js/calc.js?v=20261218b"></script>
-<script src="js/graph.js?v=20261218b"></script>
-<script src="js/solve.js?v=20261218b"></script>
+<script src="js/space.js?v=20261220a"></script>
+<script src="js/logic.js?v=20261220a"></script>
+<script src="js/keyboard.js?v=20261220a"></script>
+<script src="js/calc.js?v=20261220a"></script>
+<script src="js/graph.js?v=20261220a"></script>
+<script src="js/solve.js?v=20261220a"></script>
 <script src="vendor/nerdamer.min.js"></script>
 <script src="vendor/mathsteps.min.js"></script>
-<script src="js/devcalc.js?v=20261218b"></script>
-<script src="js/circuit.js?v=20261218b"></script>
-<script src="js/logic3d.js?v=20261218b"></script>
-<script src="js/bb2d.js?v=20261218b"></script>
-<script src="js/elecsolve.js?v=20261218b"></script>
-<script src="js/elec.js?v=20261218b"></script>
-<script src="js/complib.js?v=20261218b"></script>
-<script src="js/hwnet.js?v=20261218b"></script>
-<script src="js/ink.js?v=20261218b"></script>
-<script src="js/reco.js?v=20261218b"></script>
-<script src="js/notes.js?v=20261218b"></script>
-<script src="js/mechcalc.js?v=20261218b"></script>
-<script src="js/mech.js?v=20261218b"></script>
-<script src="js/tools.js?v=20261218b"></script>
-<script src="js/dev.js?v=20261218b"></script>
-<script src="js/lab-fig.js?v=20261218b"></script>
-<script src="js/lab.js?v=20261218b"></script>
-<script src="js/sim3d.js?v=20261218b"></script>
-<script src="js/study-core.js?v=20261218b"></script>
-<script src="js/ttimport.js?v=20261218b"></script>
-<script src="js/cloud.js?v=20261218b"></script>
-<script src="js/server-ui.js?v=20261218b"></script>
-<script src="js/avatar.js?v=20261218b"></script>
-<script src="js/study.js?v=20261218b"></script>
-<script src="js/study-import.js?v=20261218b"></script>
-<script src="js/social.js?v=20261218b"></script>
-<script src="js/app.js?v=20261218b"></script>
+<script src="js/devcalc.js?v=20261220a"></script>
+<script src="js/circuit.js?v=20261220a"></script>
+<script src="js/logic3d.js?v=20261220a"></script>
+<script src="js/bb2d.js?v=20261220a"></script>
+<script src="js/elecsolve.js?v=20261220a"></script>
+<script src="js/elec.js?v=20261220a"></script>
+<script src="js/complib.js?v=20261220a"></script>
+<script src="js/hwnet.js?v=20261220a"></script>
+<script src="js/ink.js?v=20261220a"></script>
+<script src="js/reco.js?v=20261220a"></script>
+<script src="js/notes.js?v=20261220a"></script>
+<script src="js/mechcalc.js?v=20261220a"></script>
+<script src="js/mech.js?v=20261220a"></script>
+<script src="js/robocalc.js?v=20261220a"></script>
+<script src="js/robo.js?v=20261220a"></script>
+<script src="js/plccore.js?v=20261220a"></script>
+<script src="js/plc.js?v=20261220a"></script>
+<script src="js/tools.js?v=20261220a"></script>
+<script src="js/dev.js?v=20261220a"></script>
+<script src="js/lab-fig.js?v=20261220a"></script>
+<script src="js/lab.js?v=20261220a"></script>
+<script src="js/sim3d.js?v=20261220a"></script>
+<script src="js/study-core.js?v=20261220a"></script>
+<script src="js/ttimport.js?v=20261220a"></script>
+<script src="js/cloud.js?v=20261220a"></script>
+<script src="js/server-ui.js?v=20261220a"></script>
+<script src="js/avatar.js?v=20261220a"></script>
+<script src="js/study.js?v=20261220a"></script>
+<script src="js/study-import.js?v=20261220a"></script>
+<script src="js/social.js?v=20261220a"></script>
+<script src="js/app.js?v=20261220a"></script>
 </body>
 </html>

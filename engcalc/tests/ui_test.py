@@ -24,14 +24,15 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPS = ['hub', 'study']
 STUDY = ['home', 'tasks', 'courses', 'calendar', 'focus', 'stats', 'room', 'projects', 'me']
-ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'mech', 'tools', 'dev', 'lab', 'sim']
+ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'mech', 'tools', 'dev', 'lab', 'sim', 'robo', 'plc']
 APPS = MAPS + STUDY + ENG
 TITLES = {'home': 'Home', 'tasks': 'Tasks', 'courses': 'Courses', 'focus': 'Focus', 'stats': 'Stats',
           'room': 'Study room', 'projects': 'Projects', 'hub': 'Calculator & tools', 'study': 'Study life', 'calendar': 'Calendar', 'me': 'Me',
           'calc': 'Calculator', 'graph': 'Function Graphs', 'solve': 'Equation Solver',
           'circuit': 'Logic Circuit Simulator', 'elec': 'Electric Circuit Solver',
           'notes': 'Notes', 'mech': 'Machine Design', 'tools': 'Engineering Tools',
-          'dev': 'Developer Tools', 'lab': 'Lab (MATLAB-style)', 'sim': 'Arduino Simulator'}
+          'dev': 'Developer Tools', 'lab': 'Lab (MATLAB-style)', 'sim': 'Arduino Simulator',
+          'robo': 'Mobile Robots', 'plc': 'PLC & Process Control'}
 
 passed, failed = 0, []
 
@@ -126,7 +127,7 @@ def desktop(browser, base):
         check(f'{a}: its group is open', pg.locator(f'#dock .cat.on[data-app="{cat}"]').count() == 1)
         if a in MAPS:
             n = pg.locator(f'#v-{a} .mm-n').count()
-            check(f'{a}: mind map branches', n == (11 if a == 'hub' else 9), str(n))
+            check(f'{a}: mind map branches', n == (13 if a == 'hub' else 9), str(n))
             ov = pg.evaluate(f"""(() => {{ const ns = [...document.querySelectorAll('#v-{a} .mm-n, #v-{a} .mm-c')].map(e => e.getBoundingClientRect());
               let o = 0; for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++) {{ const p = ns[i], q = ns[j];
               if (p.left < q.right - 2 && q.left < p.right - 2 && p.top < q.bottom - 2 && q.top < p.bottom - 2) o++; }} return o; }})()""")
@@ -556,6 +557,48 @@ void loop(){}`, [{t:'sr595',id:'s',x:100,z:0,p:{}},{t:'ic',id:'i',x:60,z:70,p:{}
         pg.select_option('#mex', opts[0])
         pg.wait_for_timeout(400)
     check('mech: results shown', pg.inner_text('#mres').strip() != '')
+
+    # mobile robots: every topic solves its first example and draws
+    go(pg, 'robo')
+    for it in pg.eval_on_selector_all('#ritems [data-i]', 'b => b.map(x => x.dataset.i)'):
+        pg.click(f'#ritems [data-i="{it}"]')
+        pg.select_option('#rex', '0'); pg.wait_for_timeout(150)
+        check(f'robo {it}: solved + drawn', pg.inner_text('#rres').strip() != '' and pg.locator('#rdraw svg').count() == 1 and not pg.locator('#rsum .err').count(), pg.inner_text('#rsum')[:120])
+    pg.click('#ritems [data-i="diffFwd"]'); pg.fill('#rform [data-k="VL"]', '0.4'); pg.fill('#rform [data-k="VR"]', '0.6'); pg.fill('#rform [data-k="L"]', '0.5'); pg.wait_for_timeout(150)
+    check('robo: v = 0.5, R = 1.25', '0.5' in pg.inner_text('#rsum') and '1.25' in pg.inner_text('#rsum'), pg.inner_text('#rsum'))
+    t0 = pg.get_attribute('#rbot', 'transform'); pg.click('#rplay'); pg.wait_for_timeout(500)
+    check('robo: ▶ Drive moves the robot', pg.get_attribute('#rbot', 'transform') != t0)
+    pg.click('#ritems [data-i="mobility"]'); pg.select_option('#rform [data-k="preset"]', 'omni3'); pg.wait_for_timeout(150)
+    check('robo: omni is holonomic δm 3', 'holonomic' in pg.inner_text('#rsum').lower() and pg.evaluate("EC.robocalc.mobility({wheels: EC.robocalc.ROBOTS.omni3.wheels}).ans.dm") == 3)
+    pg.fill('#rform [data-k="wheels"]', 'bogus, 1, 2'); pg.wait_for_timeout(150)
+    check('robo: bad wheel type explained', 'Wheel type' in pg.inner_text('#rsum'))
+
+    # PLC: ladder from the book, inputs, timers, PID, calculators
+    go(pg, 'plc')
+    pg.click('#ptabs [data-t="lad"]')
+    pg.evaluate("EC.plc.load(EC.plc.PRESETS[0][1])")
+    check('plc: ladder drawn', pg.locator('#pld svg.plad').count() == 1 and pg.locator('#pins [data-in]').count() == 3)
+    pg.click('#pins [data-in="1"]'); pg.click('#pins [data-in="2"]'); pg.wait_for_timeout(100)
+    check('plc: I1·I2 starts the motor', pg.evaluate("EC.plc.get('O1')") == 1 and pg.locator('#pouts .plamp.on').count() == 1)
+    pg.click('#pins [data-in="1"]'); pg.wait_for_timeout(100)
+    check('plc: opening I1 stops it', pg.evaluate("EC.plc.get('O1')") == 0)
+    box = pg.locator('#pins [data-in="3"]').bounding_box(); pg.mouse.move(box['x'] + 10, box['y'] + 10); pg.mouse.down(); pg.wait_for_timeout(80)
+    held = pg.evaluate("EC.plc.get('O1')"); pg.mouse.up(); pg.wait_for_timeout(80)
+    check('plc: manual pushbutton is momentary', held == 1 and pg.evaluate("EC.plc.get('O1')") == 0)
+    check('plc: truth table for a combinational program', pg.locator('#pexp table').count() == 1)
+    pg.click('#pld rect.phit[data-addr="I1"] >> nth=0'); pg.wait_for_timeout(80)
+    check('plc: clicking a contact toggles its input', pg.get_attribute('#pins [data-in="1"]', 'aria-pressed') == 'true')
+    pg.evaluate("EC.plc.load('XIC I0 TON T0 1\\nXIC T0.DN OTE O0')"); pg.click('#pins [data-in="0"]')
+    pg.click('#prun'); pg.wait_for_timeout(1500); pg.click('#prun')
+    check('plc: TON done after 1 s of running', pg.evaluate("EC.plc.get('O0')") == 1 and pg.locator('#ptc table').count() == 1)
+    pg.fill('#psrc', 'XIC I1 OTE'); pg.wait_for_timeout(450)
+    check('plc: syntax error shown', 'OTE needs' in pg.inner_text('#perr'))
+    pg.click('#ptabs [data-t="pid"]'); pg.select_option('#pex', '1'); pg.wait_for_timeout(200)
+    check('plc: P control shows its offset', pg.locator('#pplot svg').count() == 1 and 'Steady-state error' in pg.inner_text('#psum'))
+    pg.click('#ptabs [data-t="calc"]'); pg.fill('#c4ma', '16'); pg.wait_for_timeout(100)
+    check('plc: 16 mA = 75 %', '75 %' in pg.inner_text('#c4o'), pg.inner_text('#c4o'))
+    check('plc: 8K × 16 bits', '131,072' in pg.inner_text('#cmo'))
+    pg.click('#ptabs [data-t="lad"]')
 
     # theme toggle keeps the browser bar colour in step, contrast stays AA
     go(pg, 'solve')

@@ -204,6 +204,29 @@ The MSE241 machine-element topics, each with the lecture's worked examples as pr
 
 Code: `js/mechcalc.js` (engine, no DOM, runs in Node) and `js/mech.js` (screen).
 
+## Mobile Robots ("Robots" screen)
+
+Wheeled-robot kinematics from the Mobile Robots course files (Siegwart's *Mobile Robot Kinematics* and the wheeled-robot lecture). Each topic has the lecture cases as examples, a worked solution, and a top-view drawing; **▶ Drive** moves the robot along the computed path.
+
+- **Differential drive:** ω(R + L/2) = V_R, ω(R − L/2) = V_L ⇒ v, ω, R and the ICR; straight line, spin in place, pivot; the inverse (wanted v, ω → wheel speeds, rad/s and rpm).
+- **Wheel odometry:** Δs = (Δs_R + Δs_L)/2, Δθ = (Δs_R − Δs_L)/b, step by step from encoder distances or ticks.
+- **Tricycle, Ackermann, car-like:** θ̇ = v sin α / d; cot θ_o − cot θ_i = d/l with both wheel angles; ẋ = u₁ cos θ, ẏ = u₁ sin θ, θ̇ = u₁ tan φ / l, φ̇ = u₂ (RK4), minimum turning radius.
+- **Wheel control:** V_w = V_B + Ω × r for every wheel ⇒ steering angle β and speed, ICR.
+- **Mobility:** sliding-constraint matrix C₁ for fixed and steered wheels ⇒ δ_m, δ_s, δ_M, holonomic or not; presets for differential, tricycle, car, bicycle, two-steer, omni-steer, synchro, omnidirectional, mecanum and spherical robots.
+- **Omnidirectional and synchro drives.**
+
+Code: `js/robocalc.js` (engine, no DOM, runs in Node) and `js/robo.js` (screen).
+
+## PLC & Process Control ("PLC" screen)
+
+From the PLC course file (PLC overview and process control):
+
+- **Ladder logic:** write a program one rung per line (`[XIC I1 XIC I2 , XIC I3] OTE O1`), see it drawn as a ladder, and run the scan cycle (read inputs → execute → update outputs). Instructions: XIC, XIO, ONS, OTE, OTL, OTU, TON, TOF, RTO, CTU, CTD, RES, EQU/NEQ/GRT/LES/GEQ/LEQ, MOV/ADD/SUB. Allen-Bradley addresses (`I:0/1`, `T4:0.DN`) work. Inputs are switches or momentary pushbuttons; true instructions light up; timers and counters are shown live; combinational programs get their Boolean form and a truth table. Presets: the book's mixer (Fig 1-20, 1-23), the chapter problems, start/stop seal-in, latch, TON, TOF, counter, traffic light, tank level, compares.
+- **On/off & PID:** a first-order process with dead time under on/off (deadband), P, PI, PD or PID control; plot of PV, SP and output with overshoot, rise and settling time, offset (P droop) and cycling.
+- **Calculators:** 4–20 mA scaling, proportional band and time proportioning (Fig 14-16), heater duty cycle, memory size in bits, PLC size class.
+
+Code: `js/plccore.js` (engine, runs in Node) and `js/plc.js` (screen).
+
 ## Developer tools ("Dev" screen)
 
 - **Programmer calculator:** 8/16/32/64-bit, signed or unsigned, C operator precedence (`~ ! ** * / % + - << >> >>> & ^ |`), `0x`, `0b`, `0o` and `'A'` literals, and `rol`, `ror`, `popcnt`, `clz`, `ctz`, `bswap`, `rev`, `parity`, `bit`, `set`, `clr`, `tog`. Results in hex, decimal (signed and unsigned), octal, binary, bytes in both byte orders and ASCII. A bit grid you can tap to flip bits, plus warnings when a literal is too wide or the arithmetic overflows.
@@ -269,6 +292,8 @@ Code: `js/ino-cc.js` (compiler), `js/ino-rt.js` (Uno runtime, libraries, 5×7 fo
 
 ```
 node tests/mech.test.js   # machine design vs. the lecture answers (163 checks)
+node tests/robo.test.js   # mobile-robot kinematics vs. hand formulas: drives, odometry, Ackermann, car model (non-holonomic constraint), δm/δs/δM of 12 robots (85 checks)
+node tests/plc.test.js    # PLC: book figures and problems as truth tables, every instruction, scan order, traffic light, P offset, PI/PID, 4–20 mA, Fig 14-16 (48 checks)
 node tests/elec.test.js   # 600 random circuits: KCL/KVL, nodal = mesh = MNA, superposition, Thévenin; 340 diode/Zener/BJT/MOSFET/pot/NTC/meter circuits vs. hand formulas
 node tests/study.test.js  # study engine: XP rules, levels and ranks, tasks, spaced review, readiness, grades, attendance, streak, focus timer (85 checks)
 node tests/ttimport.test.js  # timetable import on OCR text of real lecture/exam timetables and a Google Calendar week, paste, CSV, HTML, .ics, grid tables, merged day cells, right-to-left grids, cell borders, PDF text, exam lists in the shapes real universities publish and common OCR slips (80 checks)
