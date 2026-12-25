@@ -541,7 +541,7 @@ v.innerHTML = `
 <div class="simgrid" data-tab="bench">
   <div class="lpane spcode" data-pane="code">
     <div class="lph"><span class="sfile">&lt;/&gt; sketch.ino · Arduino Uno</span><span class="sram" id="arram"></span><button class="xbtn" id="arcclose" aria-label="Hide the code">×</button></div>
-    <div class="ledit"><div class="lgut" id="argut" aria-hidden="true"></div><div class="lcode"><pre id="arhl" aria-hidden="true"></pre><textarea id="arsrc" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Arduino code"></textarea></div></div>
+    <div class="ledit"><div id="arsrc"></div></div><div class="dbstat" id="arstb"><button data-er="1" data-ed="errors" title="Show the list of errors (F8 goes to the next)" disabled>No errors</button><span class="dbsp"></span><button data-ed="format" title="Tidy the indentation (Ctrl+K, Ctrl+D)">Format</button><button data-ed="find" title="Find and replace (Ctrl+F)">Find</button><span data-ln="1">Ln 1, Col 1</span></div>
     <div class="serr" id="arerr" role="alert" hidden></div>
   </div>
   <div class="lpane spbench" data-pane="bench">
@@ -560,73 +560,26 @@ v.innerHTML = `
   </div>
 </div>`;
 
-const src = $('#arsrc'), hlp = $('#arhl'), gut = $('#argut'), stat = $('#arstat'), errBox = $('#arerr'), sout = $('#arout'), stage = $('#arstage'), props = $('#arprops'), hint = $('#arhint');
+const src = $('#arsrc'), stat = $('#arstat'), errBox = $('#arerr'), sout = $('#arout'), stage = $('#arstage'), props = $('#arprops'), hint = $('#arhint');
 
 /* ---------- editor ---------- */
-const KW = new Set('if else for while do switch case default break continue return goto sizeof struct enum typedef class public private const static volatile unsigned signed inline extern true false nullptr NULL new delete using namespace template auto register constexpr'.split(' '));
-const TY = new Set('void int long short char float double bool boolean byte word String size_t uint8_t int8_t uint16_t int16_t uint32_t int32_t uint64_t int64_t'.split(' '));
-const AR = new Set('HIGH LOW INPUT OUTPUT INPUT_PULLUP LED_BUILTIN A0 A1 A2 A3 A4 A5 Serial setup loop pinMode digitalWrite digitalRead analogWrite analogRead delay delayMicroseconds millis micros map constrain tone noTone pulseIn attachInterrupt'.split(' '));
-const sp = (c, s) => `<span class="${c}">${esc(s)}</span>`;
-function hl(text){
-  let o = '', i = 0, blk = false;
-  const lines = text.split('\n');
-  for (const l of lines){
-    i = 0;
-    if (blk){ const e = l.indexOf('*/'); if (e < 0){ o += sp('c', l) + '\n'; continue; } o += sp('c', l.slice(0, e + 2)); i = e + 2; blk = false; }
-    if (/^\s*#/.test(l) && i === 0){ const m = /^(\s*#\s*\w+)(.*)$/.exec(l); o += sp('p', m ? m[1] : l) + (m ? esc(m[2]) : '') + '\n'; continue; }
-    while (i < l.length){
-      const rest = l.slice(i); let m;
-      if (rest.startsWith('//')){ o += sp('c', rest); break; }
-      if (rest.startsWith('/*')){ const e = rest.indexOf('*/', 2); if (e < 0){ o += sp('c', rest); blk = true; break; } o += sp('c', rest.slice(0, e + 2)); i += e + 2; continue; }
-      if ((m = /^"(?:[^"\\]|\\.)*"?/.exec(rest)) && rest[0] === '"'){ o += sp('s', m[0]); i += m[0].length; continue; }
-      if ((m = /^'(?:[^'\\]|\\.)*'?/.exec(rest)) && rest[0] === "'"){ o += sp('s', m[0]); i += m[0].length; continue; }
-      if ((m = /^[A-Za-z_]\w*/.exec(rest))){ const w = m[0]; o += KW.has(w) ? sp('k', w) : TY.has(w) ? sp('t', w) : AR.has(w) ? sp('a', w) : esc(w); i += w.length; continue; }
-      if ((m = /^(0[xXbB][0-9a-fA-F]+|\d+\.?\d*(?:[eE][-+]?\d+)?)[uUlLfF]*/.exec(rest))){ o += sp('n', m[0]); i += m[0].length; continue; }
-      o += esc(l[i]); i++;
-    }
-    o += '\n';
-  }
-  return o + ' ';
-}
+/* the compiler checks the sketch while it is written */
+const compiler = () => EC.inoCC ? Promise.resolve() : new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'js/ino-cc.js' + VER; s.onload = ok; s.onerror = () => bad(new Error('ino-cc.js')); document.head.appendChild(s); });
+EC.codeEditor(src, {label: 'Arduino code', lang: 'ino', fresh: true, status: $('#arstb'), format: EC.codesense.ino.format, hint: 'void setup() { }',
+  env: () => ({cc: EC.inoCC}),
+  check: async t => { if (!t.trim()) return []; await compiler(); const r = EC.inoCC.tryCompile(t), L = t.split('\n'); if (!r.ok) return [EC.codesense.ino.place(t, r.error, r.line || 1, {})]; return (r.warnings || []).map(w => { let a = 0; for (let i = 0; i < w.line - 1 && i < L.length; i++) a += L[i].length + 1; const row = L[w.line - 1] || ''; return {from: a + row.length - row.trimStart().length, to: a + row.length, msg: w.msg, warn: true}; }); }});
 let errLine = 0;
-function paint(){
-  hlp.innerHTML = hl(src.value);
-  const n = src.value.split('\n').length; let g = '';
-  for (let k = 1; k <= n; k++) g += (k === errLine ? '● ' : '') + k + '\n';
-  gut.textContent = g;
-  gut.classList.toggle('haserr', !!errLine);
-  sync();
-}
-const sync = () => { hlp.scrollTop = src.scrollTop; hlp.scrollLeft = src.scrollLeft; gut.scrollTop = src.scrollTop; };
 src.value = S.code;
-src.addEventListener('input', () => { S.code = src.value; if (errLine){ errLine = 0; errBox.hidden = true; } paint(); save(); });
-src.addEventListener('scroll', sync);
-src.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); run(); return; }
-  if (e.key === 'Tab' && !e.shiftKey){ e.preventDefault(); document.execCommand('insertText', false, '  '); return; }
-  if (e.key === 'Enter' && !e.shiftKey && !e.altKey){
-    const a = src.selectionStart, before = src.value.slice(0, a), line = before.slice(before.lastIndexOf('\n') + 1);
-    let ind = (/^\s*/.exec(line) || [''])[0]; if (/\{\s*$/.test(line)) ind += '  ';
-    e.preventDefault(); document.execCommand('insertText', false, '\n' + ind);
-  }
-  if (e.key === '}' ){
-    const a = src.selectionStart, before = src.value.slice(0, a), line = before.slice(before.lastIndexOf('\n') + 1);
-    if (/^\s+$/.test(line) && line.length >= 2){ e.preventDefault(); src.setSelectionRange(a - 2, a); document.execCommand('insertText', false, '}'); }
-  }
-});
+src.addEventListener('input', () => { S.code = src.value; if (errLine){ errLine = 0; errBox.hidden = true; } save(); });
 function showError(msg, line){
   errLine = line || 0;
   errBox.hidden = false; if (!narrow()) grid.classList.add('code'), $('#arcode').setAttribute('aria-pressed', 'true');
   errBox.innerHTML = `<b>${line ? 'line ' + line + ': ' : ''}error:</b> ${esc(msg)}${line ? ' <button class="btn sm" id="argo">Show</button>' : ''}`;
-  paint();
   const g = $('#argo'); if (g) g.onclick = () => goLine(line);
 }
 function goLine(line){
   showTab('code');
-  const ls = src.value.split('\n'); let a = 0; for (let i = 0; i < line - 1 && i < ls.length; i++) a += ls[i].length + 1;
-  src.focus(); src.setSelectionRange(a, a + (ls[line - 1] || '').length);
-  src.scrollTop = Math.max(0, (line - 4) * parseFloat(getComputedStyle(src).lineHeight || 20));
-  sync();
+  src.start().then(() => src.goLine(line));
 }
 
 /* ---------- serial monitor ---------- */
@@ -2018,7 +1971,7 @@ function run(){
     if (rt){ rt.stop(); rt = null; }
     const r = EC.inoCC.tryCompile(src.value);
     if (!r.ok){ showError(r.error, r.line); stat.textContent = 'Compile error'; stat.classList.add('flash'); setTimeout(() => stat.classList.remove('flash'), 1100); setRun(false); stat.textContent = 'Compile error'; return false; }
-    errLine = 0; errBox.hidden = true; paint();
+    errLine = 0; errBox.hidden = true;
     warns.length = 0; hint.innerHTML = ''; hint.classList.remove('on');
     r.warnings.forEach(w => showWarn(`line ${w.line}: ${w.msg}`));
     const pct = Math.round(r.ram / 2048 * 100);
@@ -2177,7 +2130,7 @@ $('#arex').addEventListener('change', e => {
   if (S.code.trim() && S.code !== Object.values(EX).find(x => x.code === S.code)?.code && !confirm('Replace your code and parts with this example?')) return;
   stop();
   const ex = EX[k];
-  S.code = ex.code; src.value = S.code; errLine = 0; errBox.hidden = true; paint();
+  S.code = ex.code; src.value = S.code; errLine = 0; errBox.hidden = true;
   S.parts = ex.parts.map(p => norm(JSON.parse(JSON.stringify(p))));
   S.bb.wires = 'auto'; S.bb.mcu = true; S.wires = []; S.guide = null; showGuide(); if (ready) buildBB();
   select(null);
@@ -2189,7 +2142,7 @@ $('#arview').onclick = () => { S.view = S.view === 'top' ? '3d' : 'top'; $('#arv
 $('#arview').textContent = S.view === 'top' ? 'Top' : '3D';
 $('#ardl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([src.value], {type: 'text/plain'})); a.download = 'sketch.ino'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 $('#arup').onclick = () => $('#arfile').click();
-$('#arfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { S.code = t; src.value = t; paint(); save(); EC.toast && EC.toast('Opened ' + f.name); }); e.target.value = ''; });
+$('#arfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { S.code = t; src.value = t; save(); EC.toast && EC.toast('Opened ' + f.name); }); e.target.value = ''; });
 $('#arhelp').onclick = () => {
   props.hidden = false; selected = null;
   props.innerHTML = `<div class="sph"><b>About the simulator</b><button class="xbtn" data-pact="close" aria-label="Close">×</button></div>
@@ -2201,19 +2154,19 @@ $('#arhelp').onclick = () => {
   <p><b>Parts:</b> press a part in the bar and drag it onto the bench, or tap it to add it. Each pin shows its name and the Arduino pin it goes to.</p>
   <p><b>Bench:</b> drag on empty space to turn the view, Shift-drag or two fingers to move, wheel or pinch to zoom. Drag a part to move it, click it to set its pins. Click buttons, keys, the switch and the PIR sensor; drag the knob up or down.</p>`;
 };
-document.addEventListener('keydown', e => { if (!v.classList.contains('act')) return; if (e.key === 'F5' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target !== src)){ e.preventDefault(); run(); } });
+document.addEventListener('keydown', e => { if (!v.classList.contains('act')) return; if (e.key === 'F5' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))){ e.preventDefault(); run(); } });
 
 showTab('bench');
-paint();
 EC.sim = {
   show(){
+    src.start();
     loadScripts().then(() => { if (!ready && !initTried){ initTried = true; init3d(); } else resize(); if (!raf) raf = requestAnimationFrame(tick); dirty = true; })
       .catch(() => { const l = $('#arload'); if (l) l.textContent = 'Could not load the 3D bench (check the connection).'; });
   },
   run, stop, get rt(){ return rt; }, get project(){ return S; }, examples: EX, types: TYPES, addPart, select, showCode,
   // replace the sketch and the bench, then run (used by the Logic screen)
   load(code, parts){
-    stop(); S.code = code; src.value = code; errLine = 0; errBox.hidden = true; paint();
+    stop(); S.code = code; src.value = code; errLine = 0; errBox.hidden = true;
     S.bb.wires = 'auto'; S.bb.mcu = true; S.wires = []; S.guide = null; showGuide(); if (ready) buildBB();
     S.parts = parts.map(q => norm(JSON.parse(JSON.stringify(q)))); select(null);
     const go = () => { rebuildAll(); fitView(); save(); run(); };
@@ -2221,7 +2174,7 @@ EC.sim = {
   },
   // a whole project: sketch, parts placed by hole, wires, breadboard and a step-by-step guide (from the Logic screen)
   loadProject(pr){
-    stop(); S.code = pr.code; src.value = pr.code; errLine = 0; errBox.hidden = true; paint();
+    stop(); S.code = pr.code; src.value = pr.code; errLine = 0; errBox.hidden = true;
     S.bb = Object.assign({size: 'half', color: 'white', split: false, wires: 'manual', style: 'arc', mcu: true}, pr.bb || {});
     S.guide = pr.guide ? Object.assign({cur: 0, open: true}, JSON.parse(JSON.stringify(pr.guide))) : null;
     S.wires = (pr.wires || []).map(w => Object.assign({id: 'w' + (wid++)}, w));

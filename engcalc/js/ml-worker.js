@@ -8,4 +8,4 @@ const host = self.EC.mlHost(m => self.postMessage(m), {
   sleep: s => { const end = Date.now() + Math.min(Math.max(0, s), 5) * 1000; while (Date.now() < end){ /* wait */ } },
 });
 self.onmessage = e => host.handle(e.data);
-self.postMessage({type: 'ready', names: host.names()});
+self.postMessage({type: 'ready', names: host.names(), help: self.EC.ml.HELP});

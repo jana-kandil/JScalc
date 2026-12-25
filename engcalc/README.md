@@ -243,7 +243,7 @@ The SQL editor works like Visual Studio: suggestions from the tables (JOIN condi
 
 A form you did not edit follows the newest one. A form you edited is replaced only when you ask, and undo brings it back.
 
-Code: `js/dbcore.js` (models, SQL reader, conversions, layout, normalization), `js/dbrun.js` (running SQL, algebra), `js/dbdata.js` (examples), `js/sqlsense.js` (suggestions, help, formatting), `js/sqledit.js` (editor on CodeMirror), `js/db.js` (screen).
+Code: `js/dbcore.js` (models, SQL reader, conversions, layout, normalization), `js/dbrun.js` (running SQL, algebra), `js/dbdata.js` (examples), `js/sqlsense.js` (suggestions, help, formatting), `js/codeedit.js` (editor on CodeMirror), `js/db.js` (screen).
 
 ## Developer tools ("Dev" screen)
 
@@ -312,6 +312,7 @@ Code: `js/ino-cc.js` (compiler), `js/ino-rt.js` (Uno runtime, libraries, 5×7 fo
 node tests/mech.test.js   # machine design vs. the lecture answers (163 checks)
 node tests/robo.test.js   # mobile-robot kinematics vs. hand formulas: drives, odometry, Ackermann, car model (non-holonomic constraint), δm/δs/δM of 12 robots (85 checks)
 node tests/plc.test.js    # PLC: book figures and problems as truth tables, every instruction, scan order, traffic light, P offset, PI/PID, 4–20 mA, Fig 14-16 (48 checks)
+node tests/code.test.js   # Arduino and MATLAB editors: suggestions, function help, error places and fixes, indentation of every example
 node tests/db.test.js     # database: every example ERD ⇄ schema ⇄ SQL in 4 dialects and run, errors, algebra = its SQL, 300 random normalizations (848 checks)
 python3 tests/ui_test.py db   # one part of the UI tests: desktop, db, study or phones (they can run side by side)
 node tests/elec.test.js   # 600 random circuits: KCL/KVL, nodal = mesh = MNA, superposition, Thévenin; 340 diode/Zener/BJT/MOSFET/pot/NTC/meter circuits vs. hand formulas

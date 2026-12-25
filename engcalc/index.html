@@ -310,7 +310,7 @@ svg.eqv .o{fill:var(--panel)}
 #p-sql{grid-template-columns:minmax(190px,250px) minmax(0,1fr)}
 .dbide{--eh:50%}.dbide>.dbed{flex:0 0 var(--eh);min-height:90px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--panel2) 82%,transparent)}.dbide>.mout{flex:1}
 .dbed{position:relative;min-height:0;overflow:hidden}.dbed>textarea{width:100%;height:100%;border:0;border-radius:0;resize:none}.dbsm{height:150px;border:1px solid var(--line);border-radius:10px;margin:6px 0;background:var(--panel2);resize:vertical}.dbsm:focus-within{border-color:var(--sel)}
-.dbstat{display:flex;gap:10px;align-items:center;flex:none;padding:0 12px;min-height:26px;font:12px var(--mono);color:var(--mut);background:var(--panel)}.dbstat button{border:0;background:none;color:inherit;font:inherit;padding:4px 0;cursor:pointer}.dbstat button:disabled{cursor:default}.dbstat .bad{color:#ff5a4d;font-weight:600}
+.dbstat{display:flex;gap:10px;align-items:center;flex:none;padding:0 12px;min-height:26px;font:12px var(--mono);color:var(--mut);background:var(--panel)}.dbstat button{border:0;background:none;color:inherit;font:inherit;padding:4px 0;cursor:pointer}.dbstat button:disabled{cursor:default}.dbstat [data-ed]:not([data-er]):hover{color:var(--ink)}.dbstat .bad{color:#ff5a4d;font-weight:600}
 .dbsplit{flex:none;height:9px;cursor:row-resize;touch-action:none;background:var(--panel);border-block:1px solid var(--line);position:relative}.dbsplit::after{content:"";position:absolute;left:50%;top:2px;width:44px;height:3px;margin-left:-22px;border-radius:3px;background:var(--mut);opacity:.6}.dbsplit:hover::after,.dbsplit:focus-visible::after{background:var(--sel);opacity:1}
 .dbkeyl{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;background:var(--panel);max-height:35%;overflow:auto}.dbkeyl kbd{font:12px var(--mono);border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--panel2)}
 .dbide #dbprc{flex:none;margin:0;padding:8px 12px 0;max-height:40%;overflow:auto}
@@ -319,18 +319,20 @@ svg.eqv .o{fill:var(--panel)}
 .dbed .cm-editor{height:100%;color:var(--ink);background:transparent;direction:ltr;text-align:left}.dbed .cm-editor.cm-focused{outline:none}.dbed .cm-scroller{font:14.5px/1.55 var(--mono);overflow:auto;position:relative}.dbed .cm-gutters{background:transparent;color:var(--mut);border:0;border-right:1px solid var(--line)}
 .dbed .cm-activeLine{background:color-mix(in srgb,var(--ink) 5%,transparent)}.dbed .cm-activeLineGutter{background:none;color:var(--ink)}.dbed .cm-cursor{border-left:2px solid var(--acc);box-shadow:0 0 9px 1px var(--accglow)}.dbed .cm-editor .cm-selectionBackground,.dbed .cm-editor.cm-focused>.cm-scroller>.cm-selectionLayer .cm-selectionBackground{background:color-mix(in srgb,var(--sel) 32%,transparent)}
 .dbed .cm-matchingBracket,.dbed .cm-editor.cm-focused .cm-matchingBracket{background:color-mix(in srgb,var(--sel) 26%,transparent);outline:1px solid var(--sel);border-radius:2px}.dbed .cm-selectionMatch{background:color-mix(in srgb,var(--g4) 28%,transparent)}.dbed .cm-placeholder{color:var(--mut)}.dbed .cm-foldPlaceholder{background:var(--panel);border-color:var(--line);color:var(--mut)}
-.tk-k{color:light-dark(#0e00ff,#7aa2ff);font-weight:600}.tk-t{color:light-dark(#00737f,#5fd3dc)}.tk-s{color:light-dark(#a31515,#ffab8a)}.tk-c{color:light-dark(#028009,#6fcf73);font-style:italic}.tk-n{color:light-dark(#98560a,#f6c177)}.tk-o{color:light-dark(#6a1b9a,#c792ea)}.tk-q{color:inherit}
+.tk-k{color:light-dark(#0e00ff,#7aa2ff);font-weight:600}.tk-t{color:light-dark(#00737f,#5fd3dc)}.tk-s{color:light-dark(#a31515,#ffab8a)}.tk-c{color:light-dark(#028009,#6fcf73);font-style:italic}.tk-n{color:light-dark(#98560a,#f6c177)}.tk-o{color:light-dark(#6a1b9a,#c792ea)}.tk-q{color:inherit}.tk-a{color:light-dark(#d35400,#ffab60)}.tk-p{color:light-dark(#6a1b9a,#c792ea)}.tk-h{color:light-dark(#028009,#6fcf73);font-weight:700}
 :root:not([data-theme=light]) .tk-k{text-shadow:0 0 12px rgba(122,162,255,.45)}
 .cm-light{position:absolute;inset:0 auto auto 0;width:0;height:0;pointer-events:none;z-index:3}.cm-light span{position:absolute;white-space:pre;font:inherit}
 .cm-light .lit{color:#fff;animation:keylit .7s cubic-bezier(.2,.7,.3,1) forwards}.cm-light .gone{color:var(--acc);animation:keygone .55s ease-out forwards}
 @keyframes keylit{0%{opacity:0;text-shadow:none}18%{opacity:1;text-shadow:0 0 4px #fff,0 0 12px #fff,0 0 26px rgba(255,120,80,.95),0 0 46px rgba(255,90,60,.7)}100%{opacity:0;text-shadow:0 0 0 transparent}}
 @keyframes keygone{0%{opacity:1;filter:blur(0);text-shadow:0 0 6px var(--acc),0 0 18px var(--accglow)}100%{opacity:0;filter:blur(5px);transform:translateY(-9px) scale(1.15);text-shadow:0 0 22px var(--accglow)}}
 :root[data-theme=light] .cm-light .lit{color:var(--acc);animation-name:keylitDay}@keyframes keylitDay{0%{opacity:0}18%{opacity:1;text-shadow:0 0 5px rgba(232,69,42,.6),0 0 16px rgba(232,69,42,.55)}100%{opacity:0;text-shadow:0 0 0 transparent}}
-#v-db .cm-tooltip{background:linear-gradient(var(--card2),var(--card2)),var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:9px;box-shadow:0 12px 34px -10px #000b;overflow:hidden;font-size:13.5px;z-index:40}#v-db .cm-tooltip-autocomplete>ul{font:13.5px var(--mono);max-height:240px;max-width:min(560px,86vw)}#v-db .cm-tooltip-autocomplete>ul>li{padding:4px 10px;line-height:1.4}#v-db .cm-tooltip-autocomplete>ul>li[aria-selected]{background:color-mix(in srgb,var(--acc) 32%,transparent);color:var(--ink)}
-#v-db .cm-completionMatchedText{text-decoration:none;color:var(--acc);font-weight:700}#v-db .cm-completionDetail{color:var(--mut);font-style:normal;margin-left:14px}#v-db .cm-completionInfo{padding:7px 10px;max-width:300px}
+:is(#cm,body) .cm-tooltip{background:linear-gradient(var(--card2),var(--card2)),var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:9px;box-shadow:0 12px 34px -10px #000b;overflow:hidden;font-size:13.5px;z-index:40}:is(#cm,body) .cm-tooltip-autocomplete>ul{font:13.5px var(--mono);max-height:240px;max-width:min(560px,86vw)}:is(#cm,body) .cm-tooltip-autocomplete>ul>li{padding:4px 10px;line-height:1.4}:is(#cm,body) .cm-tooltip-autocomplete>ul>li[aria-selected]{background:color-mix(in srgb,var(--acc) 32%,transparent);color:var(--ink)}
+:is(#cm,body) .cm-completionMatchedText{text-decoration:none;color:var(--acc);font-weight:700}:is(#cm,body) .cm-completionDetail{color:var(--mut);font-style:normal;margin-left:14px}:is(#cm,body) .cm-completionInfo{padding:7px 10px;max-width:300px}
 .cm-sig,.cm-hov{padding:7px 11px;font:13px/1.5 var(--mono);white-space:pre-wrap;max-width:min(460px,86vw)}.cm-sig b{color:var(--acc)}.cm-sig div{font-family:"IBM Plex Sans",system-ui,sans-serif;color:var(--mut)}.cm-hov div{color:var(--mut)}
-#v-db .cm-panels{background:var(--panel);color:var(--ink);border-color:var(--line)}#v-db .cm-panel.cm-search{padding:7px 10px;font-size:14px}#v-db .cm-textfield{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:14px}#v-db .cm-button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 9px}#v-db .cm-diagnosticAction{background:var(--sel);color:#fff;border-radius:6px;padding:2px 8px}#v-db .cm-panel button[name=close]{color:var(--ink)}#v-db .cm-panel.cm-panel-lint ul [aria-selected]{background:color-mix(in srgb,var(--sel) 25%,transparent)}
+:is(#cm,body) .cm-panels{background:var(--panel);color:var(--ink);border-color:var(--line)}:is(#cm,body) .cm-panel.cm-search{padding:7px 10px;font-size:14px}:is(#cm,body) .cm-textfield{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:14px}:is(#cm,body) .cm-button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 9px}:is(#cm,body) .cm-diagnosticAction{background:var(--sel);color:#fff;border-radius:6px;padding:2px 8px}:is(#cm,body) .cm-panel button[name=close]{color:var(--ink)}:is(#cm,body) .cm-panel.cm-panel-lint ul [aria-selected]{background:color-mix(in srgb,var(--sel) 25%,transparent)}
 @media (prefers-reduced-motion:reduce){.d-pull{animation:none}}
+@media (max-width:760px){.cm-tooltip.cm-completionInfo{display:none}}
+@media (max-height:480px){.ledit+.dbstat,.spcode .lph{display:none}#v-sim:has(.simgrid[data-tab=code]) .simpal,#v-sim:has(.simgrid[data-tab=ser]) .simpal{display:none}}
 @media (orientation:portrait),(max-width:860px){.dbtool{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.dbw .dbmain{order:-1;flex:none;overflow:visible}.dcan,#p-schema .dcan{flex:none;min-height:250px;height:44vh;height:44dvh}.dbbar .inp{max-width:128px}#p-erd .mside,#p-schema .mside{border-bottom:0}.dbide>.dbed{flex:none;height:40vh;height:40dvh}.dbsplit{display:none}.dbide>.mout{flex:none;min-height:120px}.dbed .cm-scroller{font-size:16px}#p-schema .dbmain{display:contents}#p-schema .dbtool{order:-3}#p-schema .dcan{order:-2}#p-schema .dbsteps{order:2}}
 /* ----- PLC ----- */
 .psrc{font-size:14px;line-height:1.55;min-height:180px;resize:vertical;white-space:pre;overflow-x:auto}
@@ -795,6 +797,7 @@ b.rp{color:#ef5350}b.rn{color:#64b5f6}
 .sguide .sgnav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .sguide .sgnav select{flex:1;min-width:90px;max-width:100%;padding:3px 6px;font-size:12px}
 .sguide .xbtn{margin-left:auto}
+@media (min-width:761px){.simgrid.code .sguide{left:auto;right:10px;width:clamp(200px,calc(100% - 640px),340px)}}
 .spbench{grid-column:1;grid-row:1;position:relative}.spser{grid-column:1;grid-row:2}
 /* the code is a drawer that slides over the bench: click the Arduino to open it */
 .spcode{grid-column:1;grid-row:1;justify-self:start;align-self:stretch;position:relative;z-index:5;width:min(620px,100%);min-height:0;transform:translateX(calc(-100% - 20px));opacity:0;pointer-events:none;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s;box-shadow:0 18px 50px #000a;background:var(--panel)}
@@ -824,8 +827,6 @@ b.rp{color:#ef5350}b.rn{color:#64b5f6}
 .splot{flex:1;min-height:0;width:100%;background:var(--panel2);display:block}
 .splot[hidden]{display:none}
 .sram{margin-inline-start:auto;font:500 11px var(--mono);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lcode .t{color:light-dark(#00838f,#5fd3dc)}.lcode .a{color:light-dark(#d35400,#ffab60)}.lcode .p{color:light-dark(#6a1b9a,#c792ea)}
-.lgut.haserr{color:#ff6b6b;opacity:1}
 .serr{flex:none;max-height:30%;overflow:auto;padding:8px 12px;border-top:1px solid #ff6b6b66;background:color-mix(in srgb,#ff3b3b 12%,var(--panel));font:13px/1.45 var(--mono);color:light-dark(#9b1111,#ffb3b3)}
 .serr .btn{margin-inline-start:8px;min-height:28px;padding:2px 10px}
 .sstage{position:absolute;inset:0;overflow:hidden;border-radius:12px;touch-action:none}
@@ -854,7 +855,7 @@ b.rp{color:#ef5350}b.rn{color:#64b5f6}
 @media (max-width:760px){
  .stabs{display:flex}
  .simgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:6px}
- .simgrid .lpane{display:none;grid-column:1;grid-row:1}
+ .simgrid .lpane{display:none;grid-column:1;grid-row:1}.simgrid{grid-template-columns:minmax(0,1fr)}.simgrid .spcode{min-width:0;max-width:100%}
  .simgrid[data-tab=code] .spcode,.simgrid[data-tab=bench] .spbench,.simgrid[data-tab=ser] .spser{display:flex}
  .simgrid .spcode{position:static;transform:none;opacity:1;pointer-events:auto;width:auto;box-shadow:none;transition:none}
  .spcode .xbtn{display:none}
@@ -887,14 +888,7 @@ b.rp{color:#ef5350}b.rn{color:#64b5f6}
 .lft .x{padding:6px 8px;font-size:15px;opacity:.55}.lft .x:hover{opacity:1}
 .lnew{border:0;background:none;font:600 18px var(--mono);color:var(--mut);padding:2px 10px;min-height:32px;flex:none}
 .ledit{flex:1;min-height:0;display:flex;background:var(--panel2)}
-.lgut{flex:none;padding:10px 8px 10px 6px;text-align:right;color:var(--mut);opacity:.7;font:13px/20px var(--mono);user-select:none;overflow:hidden;white-space:pre;min-width:3em;border-right:1px solid var(--line)}
-.lcode{position:relative;flex:1;min-width:0}
-.lcode pre,.lcode textarea{position:absolute;inset:0;margin:0;padding:10px 12px;font:13px/20px var(--mono);white-space:pre;tab-size:4;border:0;direction:ltr;text-align:left;letter-spacing:0;overflow:auto}
-.lcode pre{pointer-events:none;color:var(--ink);overflow:hidden}
-.lcode textarea{background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--ink);resize:none;outline:none;width:100%;height:100%}
-.lcode textarea::selection{background:color-mix(in srgb,var(--acc) 35%,transparent);-webkit-text-fill-color:transparent}
-.lcode .k{color:light-dark(#0e00ff,#7aa2ff)}.lcode .s{color:light-dark(#a709f5,#e39cff)}.lcode .c{color:light-dark(#028009,#6fcf73)}.lcode .n{color:light-dark(#b45309,#f6c177)}
-.lcode .sec{display:inline-block;width:100%;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent);font-weight:600}
+.ledit .dbed{flex:1;min-width:0}
 .lout{flex:1;min-height:0;overflow:auto;padding:8px 12px;font:13px/1.45 var(--mono);white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left;background:var(--panel2);outline:none}
 .lout .err{color:light-dark(#d00,#ff6b6b)}
 .lout .echo{color:var(--mut)}
@@ -927,7 +921,7 @@ b.rp{color:#ef5350}b.rn{color:#64b5f6}
  .labgrid{display:flex;padding:6px}
  .lpane{display:none;flex:1}.lpane.on{display:flex}
  .lsidetabs{display:none}
- .lcode pre,.lcode textarea,.lgut{font-size:15px;line-height:22px}
+ .ledit .cm-scroller{font-size:16px}
  .lin textarea,.lout{font-size:15px}
  .lin textarea{line-height:24px}
 }
@@ -1306,53 +1300,54 @@ body.study #angle{display:none}
 </div>
 <script src="vendor/math.js"></script>
 <script>window.math || document.write('<script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.3/lib/browser/math.js"><\/script>')</script>
-<script src="js/core.js?v=20261226a"></script>
-<script src="js/fracview.js?v=20261226a"></script>
+<script src="js/core.js?v=20261226c"></script>
+<script src="js/fracview.js?v=20261226c"></script>
 <script src="vendor/three.min.js"></script>
-<script src="js/space.js?v=20261226a"></script>
-<script src="js/logic.js?v=20261226a"></script>
-<script src="js/keyboard.js?v=20261226a"></script>
-<script src="js/calc.js?v=20261226a"></script>
-<script src="js/graph.js?v=20261226a"></script>
-<script src="js/solve.js?v=20261226a"></script>
+<script src="js/space.js?v=20261226c"></script>
+<script src="js/logic.js?v=20261226c"></script>
+<script src="js/keyboard.js?v=20261226c"></script>
+<script src="js/calc.js?v=20261226c"></script>
+<script src="js/graph.js?v=20261226c"></script>
+<script src="js/solve.js?v=20261226c"></script>
 <script src="vendor/nerdamer.min.js"></script>
 <script src="vendor/mathsteps.min.js"></script>
-<script src="js/devcalc.js?v=20261226a"></script>
-<script src="js/circuit.js?v=20261226a"></script>
-<script src="js/logic3d.js?v=20261226a"></script>
-<script src="js/bb2d.js?v=20261226a"></script>
-<script src="js/elecsolve.js?v=20261226a"></script>
-<script src="js/elec.js?v=20261226a"></script>
-<script src="js/complib.js?v=20261226a"></script>
-<script src="js/hwnet.js?v=20261226a"></script>
-<script src="js/ink.js?v=20261226a"></script>
-<script src="js/reco.js?v=20261226a"></script>
-<script src="js/notes.js?v=20261226a"></script>
-<script src="js/mechcalc.js?v=20261226a"></script>
-<script src="js/mech.js?v=20261226a"></script>
-<script src="js/robocalc.js?v=20261226a"></script>
-<script src="js/robo.js?v=20261226a"></script>
-<script src="js/plccore.js?v=20261226a"></script>
-<script src="js/plc.js?v=20261226a"></script>
-<script src="js/dbcore.js?v=20261226a"></script>
-<script src="js/dbrun.js?v=20261226a"></script>
-<script src="js/dbdata.js?v=20261226a"></script>
-<script src="js/sqlsense.js?v=20261226a"></script>
-<script src="js/sqledit.js?v=20261226a"></script>
-<script src="js/db.js?v=20261226a"></script>
-<script src="js/tools.js?v=20261226a"></script>
-<script src="js/dev.js?v=20261226a"></script>
-<script src="js/lab-fig.js?v=20261226a"></script>
-<script src="js/lab.js?v=20261226a"></script>
-<script src="js/sim3d.js?v=20261226a"></script>
-<script src="js/study-core.js?v=20261226a"></script>
-<script src="js/ttimport.js?v=20261226a"></script>
-<script src="js/cloud.js?v=20261226a"></script>
-<script src="js/server-ui.js?v=20261226a"></script>
-<script src="js/avatar.js?v=20261226a"></script>
-<script src="js/study.js?v=20261226a"></script>
-<script src="js/study-import.js?v=20261226a"></script>
-<script src="js/social.js?v=20261226a"></script>
-<script src="js/app.js?v=20261226a"></script>
+<script src="js/devcalc.js?v=20261226c"></script>
+<script src="js/circuit.js?v=20261226c"></script>
+<script src="js/logic3d.js?v=20261226c"></script>
+<script src="js/bb2d.js?v=20261226c"></script>
+<script src="js/elecsolve.js?v=20261226c"></script>
+<script src="js/elec.js?v=20261226c"></script>
+<script src="js/complib.js?v=20261226c"></script>
+<script src="js/hwnet.js?v=20261226c"></script>
+<script src="js/ink.js?v=20261226c"></script>
+<script src="js/reco.js?v=20261226c"></script>
+<script src="js/notes.js?v=20261226c"></script>
+<script src="js/mechcalc.js?v=20261226c"></script>
+<script src="js/mech.js?v=20261226c"></script>
+<script src="js/robocalc.js?v=20261226c"></script>
+<script src="js/robo.js?v=20261226c"></script>
+<script src="js/plccore.js?v=20261226c"></script>
+<script src="js/plc.js?v=20261226c"></script>
+<script src="js/dbcore.js?v=20261226c"></script>
+<script src="js/dbrun.js?v=20261226c"></script>
+<script src="js/dbdata.js?v=20261226c"></script>
+<script src="js/sqlsense.js?v=20261226c"></script>
+<script src="js/codesense.js?v=20261226c"></script>
+<script src="js/codeedit.js?v=20261226c"></script>
+<script src="js/db.js?v=20261226c"></script>
+<script src="js/tools.js?v=20261226c"></script>
+<script src="js/dev.js?v=20261226c"></script>
+<script src="js/lab-fig.js?v=20261226c"></script>
+<script src="js/lab.js?v=20261226c"></script>
+<script src="js/sim3d.js?v=20261226c"></script>
+<script src="js/study-core.js?v=20261226c"></script>
+<script src="js/ttimport.js?v=20261226c"></script>
+<script src="js/cloud.js?v=20261226c"></script>
+<script src="js/server-ui.js?v=20261226c"></script>
+<script src="js/avatar.js?v=20261226c"></script>
+<script src="js/study.js?v=20261226c"></script>
+<script src="js/study-import.js?v=20261226c"></script>
+<script src="js/social.js?v=20261226c"></script>
+<script src="js/app.js?v=20261226c"></script>
 </body>
 </html>

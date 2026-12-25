@@ -131,7 +131,7 @@ v.innerHTML = `
 <div class="labgrid">
   <div class="lpane led" data-pane="editor">
     <div class="lfiles" id="lfiles" role="tablist" aria-label="Files"></div>
-    <div class="ledit"><div class="lgut" id="lgut" aria-hidden="true"></div><div class="lcode"><pre id="lhl" aria-hidden="true"></pre><textarea id="lsrc" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor"></textarea></div></div>
+    <div class="ledit"><div id="lsrc"></div></div><div class="dbstat" id="lstb"><button data-er="1" data-ed="errors" title="Show the list of errors (F8 goes to the next)" disabled>No errors</button><span class="dbsp"></span><button data-ed="format" title="Tidy the indentation (Ctrl+K, Ctrl+D)">Format</button><button data-ed="find" title="Find and replace (Ctrl+F)">Find</button><span data-ln="1">Ln 1, Col 1</span></div>
   </div>
   <div class="lpane lcmdp" data-pane="cmd">
     <div class="lph">Command Window</div>
@@ -145,49 +145,17 @@ v.innerHTML = `
   </div>
 </div>`;
 
-const out = $('#lout'), cmd = $('#lcmd'), src = $('#lsrc'), hlp = $('#lhl'), gut = $('#lgut'), stat = $('#lstat');
+const out = $('#lout'), cmd = $('#lcmd'), src = $('#lsrc'), stat = $('#lstat');
 const cv = $('#lcv'), figw = $('#lfigw'), figbar = $('#lfigbar'), wsBox = $('#lws'), coord = $('#lcoord'), nofig = $('#lnofig');
 
 /* ---------- syntax colouring ---------- */
 const KW = new Set('break case catch classdef continue else elseif end for function global if otherwise parfor persistent return spmd switch try while'.split(' '));
-const sp = (c, s) => `<span class="${c}">${esc(s)}</span>`;
-function hlLine(l){
-  let o = '', i = 0;
-  while (i < l.length){
-    const ch = l[i], rest = l.slice(i); let m;
-    if (ch === '%' || rest.startsWith('...')){ o += sp('c', rest); break; }
-    if (ch === '"'){ m = rest.match(/^"(?:[^"]|"")*"?/); o += sp('s', m[0]); i += m[0].length; continue; }
-    if (ch === "'" && !(i > 0 && /[\w)\]}.']/.test(l[i - 1]))){ m = rest.match(/^'(?:[^']|'')*'?/); o += sp('s', m[0]); i += m[0].length; continue; }
-    if ((m = rest.match(/^[A-Za-z_]\w*/))){ o += KW.has(m[0]) ? sp('k', m[0]) : esc(m[0]); i += m[0].length; continue; }
-    if ((m = rest.match(/^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[ij]?/))){ o += sp('n', m[0]); i += m[0].length; continue; }
-    o += esc(ch); i++;
-  }
-  return o;
-}
-function hl(text){
-  let o = '', blk = false;
-  for (const l of text.split('\n')){
-    if (blk){ o += sp('c', l) + '\n'; if (/^\s*%\}\s*$/.test(l)) blk = false; continue; }
-    if (/^\s*%\{\s*$/.test(l)){ blk = true; o += sp('c', l) + '\n'; continue; }
-    o += (/^\s*%%/.test(l) ? `<span class="sec">${hlLine(l)}</span>` : hlLine(l)) + '\n';
-  }
-  return o + ' ';
-}
-function paint(){
-  hlp.innerHTML = hl(src.value);
-  const n = src.value.split('\n').length; let g = '';
-  for (let k = 1; k <= n; k++) g += k + '\n';
-  gut.textContent = g;
-  syncScroll();
-}
-function syncScroll(){ hlp.scrollTop = src.scrollTop; hlp.scrollLeft = src.scrollLeft; gut.scrollTop = src.scrollTop; }
-
 /* ---------- files ---------- */
 const validName = n => /^[A-Za-z]\w{0,62}\.m$/.test(n);
 function renderFiles(){
   $('#lfiles').innerHTML = Object.keys(S.files).map(n => `<span class="lft${n === S.cur ? ' on' : ''}"><button role="tab" aria-selected="${n === S.cur}" data-f="${esc(n)}" title="Double-click to rename">${esc(n)}</button><button class="x" data-del="${esc(n)}" aria-label="Close ${esc(n)}" title="Delete this file">×</button></span>`).join('') + `<button class="lnew" id="lnew" title="New file" aria-label="New file">+</button>`;
 }
-function openFile(n){ S.cur = n; src.value = S.files[n]; src.scrollTop = 0; renderFiles(); paint(); save(); }
+function openFile(n){ S.cur = n; src.value = S.files[n]; renderFiles(); save(); }
 function newFile(name, text){
   let n = name || prompt('New file name (for example myscript.m):', 'untitled.m'); if (!n) return;
   n = n.trim(); if (!/\.m$/.test(n)) n += '.m';
@@ -209,29 +177,14 @@ $('#lfiles').addEventListener('dblclick', e => {
 });
 
 /* ---------- editor keys ---------- */
-function insert(text){ src.focus(); if (!document.execCommand || !document.execCommand('insertText', false, text)) src.setRangeText(text, src.selectionStart, src.selectionEnd, 'end'); onEdit(); }
-function lineRange(){ const t = src.value, a = t.lastIndexOf('\n', src.selectionStart - 1) + 1; let b = t.indexOf('\n', Math.max(src.selectionEnd - (src.selectionEnd > src.selectionStart && t[src.selectionEnd - 1] === '\n' ? 1 : 0), src.selectionStart)); if (b < 0) b = t.length; return [a, b]; }
-function editLines(fn){ const [a, b] = lineRange(); const lines = src.value.slice(a, b).split('\n'), next = fn(lines).join('\n'); src.setSelectionRange(a, b); insert(next); src.setSelectionRange(a, a + next.length); }
-function onEdit(){ S.files[S.cur] = src.value; paint(); save(); }
-src.addEventListener('input', onEdit);
-src.addEventListener('scroll', syncScroll);
-src.addEventListener('keydown', e => {
-  if (e.key === 'Tab' && !e.ctrlKey && !e.altKey){
-    e.preventDefault();
-    if (e.shiftKey) editLines(ls => ls.map(l => l.replace(/^( {1,4}|\t)/, '')));
-    else if (src.value.slice(src.selectionStart, src.selectionEnd).includes('\n')) editLines(ls => ls.map(l => '    ' + l));
-    else insert('    ');
-  } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey){
-    e.preventDefault();
-    const t = src.value, a = t.lastIndexOf('\n', src.selectionStart - 1) + 1, line = t.slice(a, src.selectionStart), ind = line.match(/^\s*/)[0];
-    const more = /^\s*(for|while|if|elseif|else|function|switch|case|otherwise|try|catch|parfor)\b/.test(line) && !/\bend\s*;?\s*$/.test(line) ? '    ' : '';
-    insert('\n' + ind + more);
-  } else if ((e.ctrlKey || e.metaKey) && e.key === '/'){
-    e.preventDefault(); editLines(ls => ls.every(l => /^\s*%/.test(l) || !l.trim()) ? ls.map(l => l.replace(/^(\s*)% ?/, '$1')) : ls.map(l => l.trim() ? '% ' + l : l));
-  } else if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')){
-    e.preventDefault(); EC.store.set('lab', S); EC.toast && EC.toast(`${S.cur} saved`);
-  }
-});
+EC.codeEditor(src, {label: 'Editor', lang: 'mat', fresh: true, status: $('#lstb'), format: EC.codesense.mat.format, hint: '% MATLAB code',
+  env: () => ({names, help, vars: wsVars, files: S.files}),
+  check: async t => { if (!t.trim()) return []; await parser(); try { EC.ml.parse(t); return []; } catch (e){ return [EC.codesense.mat.place(t, String(e.message))]; } }});
+/* only the reader of the engine is needed to find mistakes while typing */
+let help = {}, parsing = null;
+const parser = () => EC.ml && EC.ml.parse ? Promise.resolve() : parsing || (parsing = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/ml.js' + VER; s.onload = ok; s.onerror = () => { parsing = null; no(new Error('ml.js')); }; document.head.appendChild(s); }));
+src.addEventListener('input', () => { S.files[S.cur] = src.value; save(); });
+src.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')){ e.preventDefault(); EC.store.set('lab', S); EC.toast && EC.toast(`${S.cur} saved`); } });
 
 /* ---------- command window ---------- */
 const MAXN = 1500;
@@ -296,7 +249,7 @@ function loadEngine(){
   return loading;
 }
 function pageHost(){
-  if (!page){ page = EC.mlHost(m => onMsg(m), {maxSteps: 5e6, input: q => { const r = prompt(q || 'Input:'); return r; }}); names = page.names(); }
+  if (!page){ page = EC.mlHost(m => onMsg(m), {maxSteps: 5e6, input: q => { const r = prompt(q || 'Input:'); return r; }}); names = page.names(); help = EC.ml.HELP || help; }
   return page;
 }
 const INP = /\b(input|inputdlg|keyboard)\s*\(|^\s*input\s+'/m;
@@ -325,7 +278,7 @@ async function runPage(j){
 }
 function onMsg(m){
   switch (m.type){
-    case 'ready': names = m.names || names; break;
+    case 'ready': names = m.names || names; help = m.help || help; break;
     case 'out': print(m.s, m.err ? 'err' : ''); break;
     case 'clc': out.textContent = ''; break;
     case 'figs': for (const f of m.figs){ const old = FIGS.get(f.id); if (old) f.axes.forEach((ax, k) => { if (old.axes[k] && old.axes[k].userView && ax.view && JSON.stringify(old.axes[k].origView) === JSON.stringify(ax.view)){ ax.origView = ax.view; ax.view = old.axes[k].view; ax.userView = true; } }); FIGS.set(f.id, f); curFig = f.id; } figsChanged = true; if (S.side !== 'fig' && !mobile()){ S.side = 'fig'; layout(); } renderFig(); break;
@@ -364,13 +317,13 @@ function runFile(){
   else run({file: S.cur, text: src.value, usesFiles: true});
 }
 function sectionAt(){
-  const lines = src.value.split('\n'), cur = src.value.slice(0, src.selectionStart).split('\n').length - 1;
+  const lines = src.value.split('\n'), cur = src.line - 1;
   let a = cur; while (a > 0 && !/^\s*%%/.test(lines[a])) a--;
   let b = cur + 1; while (b < lines.length && !/^\s*%%/.test(lines[b])) b++;
   return lines.slice(a, b).join('\n');
 }
 function runSection(){ const t = sectionAt(); if (!t.trim()) return; const first = t.split('\n')[0].trim(); echo(/^%%/.test(first) ? first : '% section'); run({src: t, text: t}); }
-function runSelection(){ const t = src.value.slice(src.selectionStart, src.selectionEnd); if (!t.trim()) return runSection(); echo(t.split('\n')[0] + (t.includes('\n') ? ' …' : '')); run({src: t, text: t}); }
+function runSelection(){ const t = src.selected; if (!t.trim()) return runSection(); echo(t.split('\n')[0] + (t.includes('\n') ? ' …' : '')); run({src: t, text: t}); }
 
 $('#lrun').addEventListener('click', runFile);
 $('#lsec').addEventListener('click', runSection);
@@ -393,6 +346,7 @@ $('#lsave').addEventListener('click', () => { const a = document.createElement('
 $('#lhelp').addEventListener('click', () => {
   print(`JScalc Lab: MATLAB-style code runs here, on your device.
   Keys: F5 run file · Ctrl+Enter run section (%%) · F9 run selection · Tab complete · ↑/↓ history · Ctrl+/ comment
+  Editor: Ctrl+Space suggestions · Ctrl+F find · Ctrl+K Ctrl+D format · Ctrl+D copy line · Alt+↑/↓ move line · F8 next error
   Language: matrices, ranges, end, logical indexing, if/for/while/switch/try, functions in .m files, local and
     nested functions, anonymous functions @(x), cells {}, structs, strings "" and '', varargin/varargout, global.
   Library (type help name): elementary math, linear algebra (inv det eig svd lu qr chol expm pinv rank null…),
@@ -410,7 +364,7 @@ function mobile(){ return matchMedia('(max-width:760px),(orientation:portrait) a
 document.addEventListener('keydown', e => {
   if (!v.classList.contains('act')) return;
   if (e.key === 'F5'){ e.preventDefault(); runFile(); }
-  else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && document.activeElement === src){ e.preventDefault(); runSection(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && src.contains(document.activeElement)){ e.preventDefault(); runSection(); }
   else if (e.key === 'F9'){ e.preventDefault(); runSelection(); }
   else if (e.ctrlKey && (e.key === 'c' || e.key === 'C') && busy && !getSelection().toString()){ e.preventDefault(); stop(); }
 });
@@ -423,7 +377,7 @@ function layout(){
   const side = m ? (S.tab === 'ws' ? 'ws' : 'fig') : S.side;
   v.querySelectorAll('.lpane').forEach(p => p.classList.toggle('on', !m || p.dataset.pane === (S.tab === 'ws' ? 'fig' : S.tab)));
   figw.hidden = side !== 'fig'; wsBox.hidden = side !== 'ws'; figbar.hidden = side !== 'fig';
-  requestAnimationFrame(() => { renderFig(); paint(); });
+  requestAnimationFrame(() => { renderFig(); });
   save();
 }
 v.querySelector('.ltabs').addEventListener('click', e => { const b = e.target.closest('[data-ltab]'); if (!b) return; S.tab = b.dataset.ltab; if (S.tab === 'ws' || S.tab === 'fig') S.side = S.tab; layout(); if (S.tab === 'cmd') cmd.focus({preventScroll: true}); });
@@ -489,11 +443,11 @@ if (window.ResizeObserver) new ResizeObserver(() => renderFig()).observe(figw);
 matchMedia('(max-width:760px),(orientation:portrait) and (max-width:900px)').addEventListener('change', layout);
 
 /* ---------- start ---------- */
-renderFiles(); src.value = S.files[S.cur]; paint(); renderWS();
+renderFiles(); src.value = S.files[S.cur]; renderWS();
 print('JScalc Lab: MATLAB-style computing. Type a command below, or press Help.\n', 'hint');
 layout();
 EC.lab = {
-  show(){ layout(); if (!mobile() || S.tab === 'cmd') setTimeout(() => cmd.focus({preventScroll: true}), 0); if (!W && !noWorker) startWorker(); },
+  show(){ layout(); src.start(); if (!mobile() || S.tab === 'cmd') setTimeout(() => cmd.focus({preventScroll: true}), 0); if (!W && !noWorker) startWorker(); },
   run: (c, then) => new Promise(ok => { echo(c); run({src: c, text: c, then: r => { ok(r); if (then) then(r); }}); }),
   state: S
 };
