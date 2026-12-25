@@ -227,6 +227,20 @@ From the PLC course file (PLC overview and process control):
 
 Code: `js/plccore.js` (engine, runs in Node) and `js/plc.js` (screen).
 
+## Database ("Database" screen)
+
+For the database course (CS 215). One design in three forms, converted in every direction:
+
+- **ERD:** draw in Chen notation with a mouse or a finger: entities, weak entities, relationships (also unary and ternary) with 1/N, total participation and roles, composite, multivalued and derived attributes, subclasses (disjoint/overlap, total/partial). (min, max) labels, a text form, a check of what is missing, automatic arranging, PNG and SVG.
+- **Schema:** tables with keys and arrows, as boxes or in the textbook form, edited in a panel or as text. The mapping steps from ERD to tables are explained. Two sets of rules: the lecture's (foreign keys) and the lab's (a new table when a side is partial).
+- **SQL:** a script for SQL Server, MySQL, Oracle or SQLite that runs on a real engine in the browser, offline. Queries, errors in plain words, sample rows for any design, practice questions checked by their result, CSV and `.sql` files. Rows are kept when tables or columns are renamed, moved, added or removed. T-SQL, MySQL and Oracle spellings (`TOP`, `MINUS`, `ALL/ANY`, `DUAL`, `+` for text …) are translated for the engine; procedures, triggers and permissions are not run.
+- **Algebra:** relational algebra with every operator of the course, the result of each step, the query tree, algebra → SQL and SQL → algebra.
+- **Normalize:** keys, closure, minimal cover, 1NF to BCNF step by step with lost dependencies, or start from a pasted table. The result goes to Schema and SQL with its rows.
+
+A form you did not edit follows the newest one. A form you edited is replaced only when you ask, and undo brings it back.
+
+Code: `js/dbcore.js` (models, SQL reader, conversions, layout, normalization), `js/dbrun.js` (running SQL, algebra), `js/dbdata.js` (examples), `js/db.js` (screen).
+
 ## Developer tools ("Dev" screen)
 
 - **Programmer calculator:** 8/16/32/64-bit, signed or unsigned, C operator precedence (`~ ! ** * / % + - << >> >>> & ^ |`), `0x`, `0b`, `0o` and `'A'` literals, and `rol`, `ror`, `popcnt`, `clz`, `ctz`, `bswap`, `rev`, `parity`, `bit`, `set`, `clr`, `tog`. Results in hex, decimal (signed and unsigned), octal, binary, bytes in both byte orders and ASCII. A bit grid you can tap to flip bits, plus warnings when a literal is too wide or the arithmetic overflows.
@@ -294,6 +308,8 @@ Code: `js/ino-cc.js` (compiler), `js/ino-rt.js` (Uno runtime, libraries, 5×7 fo
 node tests/mech.test.js   # machine design vs. the lecture answers (163 checks)
 node tests/robo.test.js   # mobile-robot kinematics vs. hand formulas: drives, odometry, Ackermann, car model (non-holonomic constraint), δm/δs/δM of 12 robots (85 checks)
 node tests/plc.test.js    # PLC: book figures and problems as truth tables, every instruction, scan order, traffic light, P offset, PI/PID, 4–20 mA, Fig 14-16 (48 checks)
+node tests/db.test.js     # database: every example ERD ⇄ schema ⇄ SQL in 4 dialects and run, errors, algebra = its SQL, 300 random normalizations (765 checks)
+python3 tests/ui_test.py db   # one part of the UI tests: desktop, db, study or phones (they can run side by side)
 node tests/elec.test.js   # 600 random circuits: KCL/KVL, nodal = mesh = MNA, superposition, Thévenin; 340 diode/Zener/BJT/MOSFET/pot/NTC/meter circuits vs. hand formulas
 node tests/study.test.js  # study engine: XP rules, levels and ranks, tasks, spaced review, readiness, grades, attendance, streak, focus timer (85 checks)
 node tests/ttimport.test.js  # timetable import on OCR text of real lecture/exam timetables and a Google Calendar week, paste, CSV, HTML, .ics, grid tables, merged day cells, right-to-left grids, cell borders, PDF text, exam lists in the shapes real universities publish and common OCR slips (80 checks)

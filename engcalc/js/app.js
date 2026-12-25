@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const {$, $$} = EC;
-const TITLES = {study: 'Study life', calendar: 'Calendar', home: 'Home', tasks: 'Tasks', courses: 'Courses', focus: 'Focus', stats: 'Stats', room: 'Study room', projects: 'Projects', hub: 'Calculator & tools', me: 'Me', calc: 'Calculator', graph: 'Function Graphs', solve: 'Equation Solver', circuit: 'Logic Circuit Simulator', elec: 'Electric Circuit Solver', notes: 'Notes', mech: 'Machine Design', tools: 'Engineering Tools', dev: 'Developer Tools', lab: 'Lab (MATLAB-style)', sim: 'Arduino Simulator', robo: 'Mobile Robots', plc: 'PLC & Process Control'};
+const TITLES = {study: 'Study life', calendar: 'Calendar', home: 'Home', tasks: 'Tasks', courses: 'Courses', focus: 'Focus', stats: 'Stats', room: 'Study room', projects: 'Projects', hub: 'Calculator & tools', me: 'Me', calc: 'Calculator', graph: 'Function Graphs', solve: 'Equation Solver', circuit: 'Logic Circuit Simulator', elec: 'Electric Circuit Solver', notes: 'Notes', mech: 'Machine Design', tools: 'Engineering Tools', dev: 'Developer Tools', lab: 'Lab (MATLAB-style)', sim: 'Arduino Simulator', robo: 'Mobile Robots', plc: 'PLC & Process Control', db: 'Database'};
 // the page itself never scrolls (focus changes could shift it and uncover the hidden keyboard sheet)
 { const mn = document.querySelector('main'); if (mn) mn.addEventListener('scroll', () => { if (mn.scrollTop) mn.scrollTop = 0; }); }
 // icon-only buttons get a spoken name from their tooltip; their icons are hidden from screen readers
@@ -33,6 +33,7 @@ EC.go = app => {
   if (app === 'lab' && EC.lab) EC.lab.show();
   if (app === 'sim' && EC.sim) EC.sim.show();
   if (app === 'plc' && EC.plc) EC.plc.show();
+  if (app === 'db' && EC.database) EC.database.show();
   if (EC.study && EC.study.render) EC.study.render(app);
   if (app === 'room') EC.social.drawRoom();
   if (app === 'projects') EC.social.drawProjects();

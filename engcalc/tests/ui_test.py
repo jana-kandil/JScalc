@@ -24,7 +24,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPS = ['hub', 'study']
 STUDY = ['home', 'tasks', 'courses', 'calendar', 'focus', 'stats', 'room', 'projects', 'me']
-ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'mech', 'tools', 'dev', 'lab', 'sim', 'robo', 'plc']
+ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'mech', 'tools', 'dev', 'lab', 'sim', 'robo', 'plc', 'db']
 APPS = MAPS + STUDY + ENG
 TITLES = {'home': 'Home', 'tasks': 'Tasks', 'courses': 'Courses', 'focus': 'Focus', 'stats': 'Stats',
           'room': 'Study room', 'projects': 'Projects', 'hub': 'Calculator & tools', 'study': 'Study life', 'calendar': 'Calendar', 'me': 'Me',
@@ -32,9 +32,10 @@ TITLES = {'home': 'Home', 'tasks': 'Tasks', 'courses': 'Courses', 'focus': 'Focu
           'circuit': 'Logic Circuit Simulator', 'elec': 'Electric Circuit Solver',
           'notes': 'Notes', 'mech': 'Machine Design', 'tools': 'Engineering Tools',
           'dev': 'Developer Tools', 'lab': 'Lab (MATLAB-style)', 'sim': 'Arduino Simulator',
-          'robo': 'Mobile Robots', 'plc': 'PLC & Process Control'}
+          'robo': 'Mobile Robots', 'plc': 'PLC & Process Control', 'db': 'Database'}
 
 passed, failed = 0, []
+PHONE = {}
 
 
 def check(name, ok, detail=''):
@@ -127,7 +128,7 @@ def desktop(browser, base):
         check(f'{a}: its group is open', pg.locator(f'#dock .cat.on[data-app="{cat}"]').count() == 1)
         if a in MAPS:
             n = pg.locator(f'#v-{a} .mm-n').count()
-            check(f'{a}: mind map branches', n == (13 if a == 'hub' else 9), str(n))
+            check(f'{a}: mind map branches', n == (14 if a == 'hub' else 9), str(n))
             ov = pg.evaluate(f"""(() => {{ const ns = [...document.querySelectorAll('#v-{a} .mm-n, #v-{a} .mm-c')].map(e => e.getBoundingClientRect());
               let o = 0; for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++) {{ const p = ns[i], q = ns[j];
               if (p.left < q.right - 2 && q.left < p.right - 2 && p.top < q.bottom - 2 && q.top < p.bottom - 2) o++; }} return o; }})()""")
@@ -954,6 +955,123 @@ def timetable(browser, base):
     c.close()
 
 
+def database(browser, base):
+    """Database screen: draw, convert in every direction, run SQL, algebra, normalization, files, phone."""
+    c, pg, errs, bad = open_page(browser, base, viewport={'width': 1366, 'height': 860}, accept_downloads=True)
+    go(pg, 'db')
+    J = pg.evaluate
+    names = "EC.database.state.erd.nodes.filter(n => n.t !== 'att').map(n => n.name).sort().join()"
+    tabs = "EC.database.state.schema.tables.map(t => t.name).sort().join()"
+    out = lambda: pg.inner_text('#qout')
+    at = lambda name: J("""n => { const g = [...document.querySelectorAll('#ecan .d-n')].find(g => g.textContent.trim() === n); const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }""", name)
+    check('db: COMPANY is there on the first visit', 'EMPLOYEE' in J(names) and pg.locator('#ecan .d-n').count() > 25)
+    check('db: ids are unique', J("[...document.querySelectorAll('#v-db [id]')].every(e => document.querySelectorAll('[id=\"' + e.id + '\"]').length === 1)"))
+
+    # draw a small ERD by hand
+    pg.click('#dbnew')
+    check('db: New clears the page', J("EC.database.state.erd.nodes.length") == 0)
+    box = pg.locator('#ecan').bounding_box()
+    X, Y = box['x'], box['y']
+    def ent(tool, x, y, name, atts):
+        pg.click(f'#etool [data-tool="{tool}"]'); pg.mouse.click(X + x, Y + y)
+        pg.keyboard.type(name); pg.keyboard.press('Enter'); pg.keyboard.type(atts); pg.keyboard.press('Enter')
+    ent('ent', 200, 200, 'STUDENT', '_ID_, Name(First, Last), {Phone}, /Age')
+    ent('ent', 650, 200, 'COURSE', '_Code_: varchar(10), Title')
+    check('db: entities with attributes', J("EC.database.state.erd.nodes.filter(n => n.t === 'att').length") == 8, str(J("EC.database.state.erd.nodes.length")))
+    pg.click('#etool [data-tool="rel"]'); pg.mouse.click(*at('STUDENT')); pg.mouse.click(*at('COURSE'))
+    pg.keyboard.type('TAKES'); pg.keyboard.press('Enter'); pg.keyboard.type('Grade'); pg.keyboard.press('Enter')
+    check('db: relationship drawn between the two', J(names) == 'COURSE,STUDENT,TAKES' and J("EC.database.state.erd.links.length") == 2)
+    pg.locator('#einsp [data-card="N"]').nth(0).click(); pg.locator('#einsp [data-tot]').nth(1).check()
+    check('db: M:N and total', J("EC.database.state.erd.links.map(l => l.card + !!l.total).join()") == 'Nfalse,Ntrue')
+    x, y = at('STUDENT'); before = J("(() => { const n = EC.database.state.erd.nodes; return [n[0].x, n.find(a => a.of === n[0].id).x]; })()")
+    pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x - 40, y + 30, steps=4); pg.mouse.up()
+    after = J("(() => { const n = EC.database.state.erd.nodes; return [n[0].x, n.find(a => a.of === n[0].id).x]; })()")
+    check('db: moving an entity takes its attributes', after[0] < before[0] and after[1] - before[1] == after[0] - before[0], f'{before} {after}')
+    pg.click('#dbundo'); check('db: undo the move', J("EC.database.state.erd.nodes[0].x") == before[0])
+    pg.click('#dbredo'); check('db: redo the move', J("EC.database.state.erd.nodes[0].x") == after[0])
+
+    # ERD -> schema -> SQL -> rows
+    pg.click('#dbconv [data-to="schema"]'); pg.wait_for_timeout(200)
+    check('db: ERD to schema', J(tabs) == 'COURSE,STUDENT,STUDENT_Phone,TAKES', J(tabs))
+    check('db: mapping steps explained', pg.locator('#ssteps li').count() >= 3)
+    pg.click('#stool [data-s="row"]'); check('db: textbook form', pg.locator('#sg .d-ar').count() == 3); pg.click('#stool [data-s="box"]')
+    pg.click('#dbconv [data-to="sql"]'); pg.wait_for_selector('#qout .st'); pg.click('#qseg [data-v="script"]')
+    check('db: schema to SQL', 'CREATE TABLE TAKES' in pg.input_value('#ssrc') and 'FOREIGN KEY' in pg.input_value('#ssrc'))
+    pg.click('#ssam'); pg.wait_for_function("EC.database.engine && EC.database.engine.S.tables.length === 4 && /4 tables, 2/.test(document.querySelector('#qout').innerText)")
+    check('db: sample rows inserted without errors', 'failed' not in out(), out()[:200])
+    pg.select_option('#sdia', 'mysql'); check('db: other SQL dialect', 'failed' not in out() and J("EC.database.prefs.d") == 'mysql'); pg.select_option('#sdia', 'mssql')
+
+    # change the SQL: the ERD says it is old, then follows on request
+    J("EC.database.setScript(EC.database.state.script + '\\nCREATE TABLE ROOM (Room_no INT PRIMARY KEY, Code VARCHAR(10) REFERENCES COURSE(Code));')")
+    pg.click('#dbt [data-t="erd"]'); check('db: an edited ERD is not replaced silently', pg.is_visible('#dbstale') and 'ROOM' not in J(names))
+    pg.click('#dbstale [data-up]'); check('db: SQL to ERD on request', 'ROOM' in J(names) and not pg.is_visible('#dbstale'), J(names))
+    check('db: composite and multivalued attributes survive', J("EC.database.state.erd.nodes.some(n => n.multi) && EC.database.state.erd.nodes.some(n => n.name === 'First' )"))
+
+    # text form, checks
+    pg.mouse.click(X + 5, Y + 5); pg.click('#etx summary'); pg.fill('#etxt', 'entity A: _x_\nentity B: y\nrel R: A 1, B N total'); pg.click('#etgo')
+    check('db: ERD from text', J(names) == 'A,B,R'); check('db: a missing key is reported', pg.locator('#einsp .dbchk').count() >= 1)
+    pg.fill('#etxt', 'entity A: _x_\nnonsense here'); pg.click('#etgo'); check('db: text error has its line', 'Line 2' in pg.inner_text('#eterr'), pg.inner_text('#eterr'))
+
+    # schema editor
+    pg.select_option('#dbex', 'company'); pg.click('#dbt [data-t="schema"]'); pg.wait_for_timeout(100)
+    pg.click('#sinsp [data-tab="PROJECT"]'); pg.fill('#sinsp [data-tn]', 'PROJ'); pg.keyboard.press('Tab')
+    check('db: renaming a table updates the foreign keys', J("EC.database.state.schema.tables.find(t => t.name === 'WORKS_ON').fks.map(f => f.ref).sort().join()") == 'EMPLOYEE,PROJ')
+    pg.locator('#sinsp .dbcol [data-c="name"]').first.fill('Title'); pg.keyboard.press('Tab')
+    pg.click('#dbconv [data-to="sql"]'); pg.wait_for_function("/6 tables, 45 rows/.test(document.querySelector('#qout').innerText)")
+    check('db: rows survive renamed table and column', 'failed' not in out(), out()[:200])
+    pg.click('#dbundo'); pg.click('#dbundo'); pg.click('#dbundo'); check('db: undo back to PROJECT', 'PROJECT' in J(tabs), J(tabs))
+
+    # queries
+    pg.select_option('#dbex', 'company'); pg.click('#dbt [data-t="sql"]'); pg.click('#qseg [data-v="query"]')
+    run = lambda q: (pg.fill('#qsrc', q), J("document.querySelector('#qout').innerHTML = ''"), pg.click('#qrun'), pg.wait_for_function("document.querySelector('#qout').innerText.length > 3"))
+    run("SELECT Lname FROM EMPLOYEE WHERE Dno = 5 ORDER BY Lname"); check('db: query result', pg.locator('#qout tbody tr').count() == 4 and 'English' in out())
+    run('SELECT Lnam FROM EMPLOYEE'); check('db: helpful error', 'Did you mean Lname' in out(), out())
+    run("DELETE FROM DEPENDENT WHERE Sex = 'F'"); check('db: changes are counted', '1 change' in pg.inner_text('#qtabs'))
+    pg.reload(); pg.wait_for_load_state('networkidle'); pg.wait_for_selector('#qtabs [data-log]'); run('SELECT COUNT(*) FROM DEPENDENT'); check('db: changes stay after a reload', '3' == pg.inner_text('#qout tbody td'), out())
+    pg.click('#qtabs [data-log="reset"]'); pg.wait_for_timeout(200); run('SELECT COUNT(*) FROM DEPENDENT'); check('db: reset brings the rows back', '7' == pg.inner_text('#qout tbody td'))
+    run("SELECT '<img src=x onerror=window.hacked=1>' AS a"); check('db: values are shown as text', not J("window.hacked") and pg.locator('#qout img').count() == 0)
+    with pg.expect_download() as d: pg.click('#qout [data-csv]')
+    check('db: CSV download', d.value.suggested_filename == 'result.csv')
+    pg.click('#qprac'); pg.fill('#qsrc', 'SELECT Fname, Lname FROM EMPLOYEE'); pg.click('#dbprc [data-p="check"]'); pg.wait_for_function("document.querySelector('#pmsg').innerText"); check('db: wrong answer explained', '3 columns' in pg.inner_text('#pmsg'), pg.inner_text('#pmsg'))
+    pg.fill('#qsrc', 'SELECT Salary, Fname, Lname FROM EMPLOYEE WHERE Dno IN (4)'); pg.click('#dbprc [data-p="check"]'); pg.wait_for_function("/Correct/.test(document.querySelector('#pmsg').innerText)"); check('db: right answer accepted in any form', True)
+
+    # algebra
+    pg.fill('#qsrc', "SELECT Lname FROM EMPLOYEE, DEPARTMENT WHERE Dno = Dnumber AND Dname = 'Research'"); pg.click('#qalg'); pg.wait_for_selector('#aout svg')
+    check('db: SQL to algebra', '⋈' in pg.input_value('#asrc') and pg.locator('#aout tbody tr').count() == 4, pg.input_value('#asrc'))
+    pg.fill('#asrc', ''); pg.click('#akeys [data-k="π"]'); pg.keyboard.type('Dname (DEPARTMENT)'); pg.click('#arun'); pg.wait_for_function("document.querySelectorAll('#aout tbody tr').length === 3")
+    check('db: algebra keys, result and SQL', 'SELECT' in pg.inner_text('#aout .dbsql'))
+    with pg.expect_download() as d: pg.click('#atree')
+    check('db: query tree picture', d.value.suggested_filename.endswith('.png'))
+
+    # normalization
+    pg.click('#dbt [data-t="norm"]'); pg.click('#nseg [data-v="data"]'); pg.select_option('#nxd', '0')
+    check('db: 1NF rows', pg.locator('#nout tbody tr').count() == 9); pg.click('#nuse'); check('db: partial dependency found', '1NF' in pg.inner_text('#nout .msum'), pg.inner_text('#nout')[:200])
+    pg.locator('#nout [data-send]').nth(1).click(); pg.wait_for_timeout(200); check('db: 3NF tables sent to Schema', J("EC.database.state.schema.tables.length") >= 2 and J("EC.database.prefs.tab") == 'schema')
+    pg.click('#dbt [data-t="sql"]'); pg.wait_for_function("/tables?, \\d+ rows/.test(document.querySelector('#qout').innerText)"); check('db: with their rows', 'failed' not in out() and ', 0 rows' not in out(), out()[:300])
+
+    # designs and pictures
+    pg.click('#dbfiles'); pg.fill('#dbnm', 'My design'); pg.click('#dbfbox [data-f="save"]'); pg.select_option('#dbex', 'gym'); pg.click('#dbfbox [data-open="My design"]')
+    check('db: saved design opens again', J("EC.database.state.name") == 'My design')
+    pg.select_option('#dbex', 'gym'); pg.click('#dbt [data-t="erd"]')
+    for kind in ('png', 'svg'):
+        with pg.expect_download() as d: pg.click(f'#etool [data-e="{kind}"]')
+        check(f'db: ERD {kind}', os.path.getsize(d.value.path()) > 3000)
+    J("document.querySelector('#ecan').focus()"); n = J("EC.database.state.erd.nodes.length"); pg.mouse.click(*at('TRAINER')); pg.keyboard.press('Delete')
+    check('db: Delete removes an entity with its attributes', J("EC.database.state.erd.nodes.length") <= n - 5); pg.keyboard.press('Control+z'); check('db: Ctrl+Z', J("EC.database.state.erd.nodes.length") == n)
+    check('db: no page errors', not errs and not bad, str(errs[:3] + bad[:3])); c.close()
+
+    # finger: tap tools, convert, run
+    c, pg, errs, bad = open_page(browser, base, **{k: v for k, v in PHONE.items()})
+    go(pg, 'db'); pg.locator('#dbnew').tap(); box = pg.locator('#ecan').bounding_box()
+    pg.locator('#etool [data-tool="ent"]').tap(); pg.touchscreen.tap(box['x'] + 150, box['y'] + 90)
+    check('db phone: tap places an entity', pg.evaluate("EC.database.state.erd.nodes.length") == 1)
+    pg.fill('#einsp [data-add]', '_ID_, Name'); tap(pg.locator('#einsp [data-addb]')); check('db phone: attributes added', pg.evaluate("EC.database.state.erd.nodes.length") == 3)
+    tap(pg.locator('#dbconv [data-to="sql"]')); pg.wait_for_selector('#qout .st'); check('db phone: straight to SQL', 'CREATE TABLE' in pg.evaluate("EC.database.state.script"))
+    for t in ('erd', 'schema', 'sql', 'alg', 'norm'):
+        pg.evaluate(f"EC.database.tab('{t}')"); pg.wait_for_timeout(250); check(f'db phone {t}: no sideways scroll', pg.evaluate("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#v-db .mwrap')].every(e => e.scrollWidth <= e.clientWidth + 1)"))
+    check('db phone: no page errors', not errs and not bad, str(errs[:3] + bad[:3])); c.close()
+
+
 def main():
     base = os.environ.get('BASE_URL')
     httpd = None
@@ -963,13 +1081,11 @@ def main():
     print('Testing', base)
     with sync_playwright() as p:
         b = p.chromium.launch(headless=True)
-        desktop(b, base)
-        study(b, base)
-        timetable(b, base)
-        for dev in ('iPhone 13', 'Pixel 7', 'iPhone SE'):
-            phone(b, base, {'name': dev, 'ctx': p.devices[dev]})
-        land = dict(p.devices['iPhone 13 landscape'])
-        phone(b, base, {'name': 'iPhone 13 landscape', 'ctx': land})
+        PHONE.update(p.devices['iPhone 13'])
+        parts = {'desktop': lambda: desktop(b, base), 'db': lambda: database(b, base), 'study': lambda: (study(b, base), timetable(b, base)),
+                 'phones': lambda: [phone(b, base, {'name': dev, 'ctx': dict(p.devices[dev])}) for dev in ('iPhone 13', 'Pixel 7', 'iPhone SE', 'iPhone 13 landscape')]}
+        for part in sys.argv[1:] or parts:
+            parts[part]()
         b.close()
     if httpd:
         httpd.shutdown()

@@ -267,6 +267,45 @@ svg.eqv .o{fill:var(--panel)}
 .rfig .rscale{stroke:var(--ink);stroke-width:2}
 .rfig .rmut{fill:var(--mut);font-size:11px}
 .rtool{margin:0 0 6px}
+/* ----- database ----- */
+#v-db [hidden]{display:none!important}
+.dbbar,.dbfiles,.dbstale,.dbtool{display:flex;gap:6px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.dbbar{flex-wrap:wrap}.dbbar .inp{width:auto;max-width:170px;min-height:34px;padding:3px 8px;font-size:14px}
+.dbsp{flex:1}.dbconv{display:flex;gap:6px;align-items:center;font-size:13px}
+.dbfiles{flex-direction:column;align-items:stretch;max-height:40%;overflow:auto}.dbfiles .inp{width:auto;flex:1 1 160px;min-height:36px}.dbf{justify-content:space-between}
+.dbup{position:relative;overflow:hidden;display:inline-flex;align-items:center;cursor:pointer}.dbup input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.dbup:focus-within{outline:2px solid var(--sel)}
+.dbstale{background:var(--hl);flex-wrap:wrap;font-size:14px}
+.dbmain{display:flex;flex-direction:column;min-height:0;position:relative}
+.dbtool{flex-wrap:wrap;flex:none;gap:5px}.dbtool .btn{padding-inline:7px;flex:none;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.dbhint{position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:2;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:13px;pointer-events:none;max-width:92%;text-align:center}
+.dcan:focus:not(:focus-visible){outline:none}.dcan{flex:1;width:100%;min-height:300px;display:block;touch-action:none;cursor:grab;outline-offset:-3px;user-select:none;-webkit-user-select:none}
+#v-db .d-n{cursor:pointer}#v-db .d-on .d-sh{stroke:var(--sel);stroke-width:3}
+#p-schema .dcan{flex:1 0 62%}
+.dbsteps{padding:6px 16px 40px}.dbst{padding-inline-start:20px}.dbst li{margin:0 0 10px;font-size:14px;line-height:1.5}
+.dbh{font-size:13px;margin:14px 0 6px;color:var(--mut);font-weight:600}
+.dbck{display:flex;align-items:center;gap:7px;font-size:14px;min-height:32px;cursor:pointer}.dbck input{width:17px;height:17px;flex:none;accent-color:var(--sel)}
+.dbrow{display:flex;align-items:center;gap:6px;margin:0 0 4px}.dbrow .hint{flex:1;margin:0}.dbgo{max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.dbq{flex-wrap:nowrap}.dbq .inp{min-height:36px;padding:5px 8px;font-size:14px}.dbq .btn{flex:none}
+.dblink,.dbcol{padding:8px 10px;margin:0 0 6px}.dblink .inp{min-height:32px;padding:3px 8px;font-size:13px;margin-top:5px}
+.dbfk{width:auto;max-width:170px;min-height:32px;padding:2px 6px;font-size:13px}
+.dbseg{display:flex;gap:4px;margin:0 0 8px;flex-wrap:wrap}.dbseg .btn{min-width:36px}.dblink .dbseg{margin:0}
+.dbdel{margin-top:14px;color:#e5322d}
+.dbchk{display:block;width:100%;text-align:start;border:1px solid var(--line);border-inline-start:3px solid var(--g4);background:var(--panel2);border-radius:8px;padding:7px 10px;margin:0 0 5px;font-size:13.5px;line-height:1.4}.dbchk.err{border-inline-start-color:#e5322d;color:inherit}
+.dbsrc{font-size:14px;line-height:1.5;resize:vertical;white-space:pre;overflow-x:auto;margin:6px 0}
+.dbtabs{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}
+.dbt{border-bottom:1px solid var(--line)}.dbt summary{padding:5px 0;cursor:pointer;font-size:14px}.dbt summary .btn{float:inline-end;min-height:28px;padding:1px 9px}
+.dbgrid{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}.dbgrid table{border-collapse:collapse;font:13px var(--mono);min-width:100%}
+.dbgrid th,.dbgrid td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}.dbgrid th{position:sticky;top:0;background:var(--card2);font-weight:600}.dbgrid td.n{text-align:end}.dbgrid .nul{color:var(--mut);font-style:italic}
+.dbres{margin:0 0 14px}.dbres pre{white-space:pre-wrap;margin:4px 0}
+.dbwarn{border-inline-start:3px solid var(--g4);padding:4px 10px;margin:6px 0;font-size:14px;background:var(--panel2)}
+.dbkeys{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 2px}.dbkeys .btn{min-width:36px;font:16px var(--mono);padding:2px 7px}
+.dbexp{font-size:16px;line-height:2}.dbexp sub{font-size:12px;color:var(--mut)}
+.dbsql{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.dbtree{overflow-x:auto;padding:4px 0}.dbtree svg{display:block;max-width:none}
+.dbnf{margin:0 0 8px}.dbrel{margin:4px 0;overflow-wrap:anywhere}.dbfd{align-items:flex-start;padding:4px 0}
+#dbprc{margin-top:10px}#dbprc p{margin:6px 0}#dbprc pre{white-space:pre-wrap;margin:6px 0;font-size:13px}
+@media (orientation:portrait),(max-width:860px){.dbtool{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.dbw .dbmain{order:-1;flex:none;overflow:visible}.dcan,#p-schema .dcan{flex:none;min-height:250px;height:44vh;height:44dvh}.dbbar .inp{max-width:128px}#p-erd .mside,#p-schema .mside{border-bottom:0}#p-schema .dbmain{display:contents}#p-schema .dbtool{order:-3}#p-schema .dcan{order:-2}#p-schema .dbsteps{order:2}}
 /* ----- PLC ----- */
 .psrc{font-size:14px;line-height:1.55;min-height:180px;resize:vertical;white-space:pre;overflow-x:auto}
 .phelp{margin-top:10px;font-size:13px}.phelp summary{cursor:pointer;color:var(--mut);padding:4px 0}
@@ -541,7 +580,7 @@ svg .pin.on{filter:drop-shadow(0 0 4px rgba(255,90,60,.9))}
 /* ----- "Deleted · Undo" message ----- */
 #toast{position:fixed;left:50%;bottom:24px;z-index:90;transform:translate(-50%,16px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:0 10px 30px -10px #000a;max-width:calc(100vw - 24px)}
 #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-#toast button{border:0;border-radius:9px;background:var(--bg);color:var(--ink);font-weight:700;padding:6px 14px;min-height:38px}
+#toast button{flex:none;border:0;border-radius:9px;background:var(--bg);color:var(--ink);font-weight:700;padding:6px 14px;min-height:38px}
 /* ----- resize handle between drawing and results (phone) ----- */
 .split{display:none}
 @media (max-width:760px),(orientation:portrait) and (max-width:900px){
@@ -1191,6 +1230,7 @@ body.study #angle{display:none}
   <button data-app="mech"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Mech</button>
   <button data-app="robo" aria-label="Mobile robots"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="10" rx="3"/><path d="M12 7V4M10 4h4"/><circle cx="9.5" cy="12" r="1.2"/><circle cx="14.5" cy="12" r="1.2"/><path d="M3 15v-3M21 15v-3M7 20h2M15 20h2M8 17v3M16 17v3"/></svg>Robots</button>
   <button data-app="plc" aria-label="PLC ladder logic"><svg viewBox="0 0 24 24"><path d="M4 3v18M20 3v18M4 8h4M10 6v4M13 6v4M13 8h2M16 8a2 2 0 1 0 0 .01M18 8h2M4 16h6M12 14v4M14 14v4M14 16h6"/></svg>PLC</button>
+  <button data-app="db" aria-label="Database"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v13c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8v-13M4 12c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8"/></svg>Database</button>
   <button data-app="tools"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.8-.7-.7-2.8z"/></svg>Tools</button>
   <button data-app="dev"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</button>
   <button data-app="notes"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4M13 20h7"/></svg>Notes</button>
@@ -1234,52 +1274,57 @@ body.study #angle{display:none}
   <section class="view" id="v-sim"></section>
   <section class="view" id="v-robo"></section>
   <section class="view" id="v-plc"></section>
+  <section class="view" id="v-db"></section>
   <div id="kbsheet" class="kb" aria-hidden="true"></div>
  </main>
 </div>
 <script src="vendor/math.js"></script>
 <script>window.math || document.write('<script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.3/lib/browser/math.js"><\/script>')</script>
-<script src="js/core.js?v=20261220a"></script>
-<script src="js/fracview.js?v=20261220a"></script>
+<script src="js/core.js?v=20261225a"></script>
+<script src="js/fracview.js?v=20261225a"></script>
 <script src="vendor/three.min.js"></script>
-<script src="js/space.js?v=20261220a"></script>
-<script src="js/logic.js?v=20261220a"></script>
-<script src="js/keyboard.js?v=20261220a"></script>
-<script src="js/calc.js?v=20261220a"></script>
-<script src="js/graph.js?v=20261220a"></script>
-<script src="js/solve.js?v=20261220a"></script>
+<script src="js/space.js?v=20261225a"></script>
+<script src="js/logic.js?v=20261225a"></script>
+<script src="js/keyboard.js?v=20261225a"></script>
+<script src="js/calc.js?v=20261225a"></script>
+<script src="js/graph.js?v=20261225a"></script>
+<script src="js/solve.js?v=20261225a"></script>
 <script src="vendor/nerdamer.min.js"></script>
 <script src="vendor/mathsteps.min.js"></script>
-<script src="js/devcalc.js?v=20261220a"></script>
-<script src="js/circuit.js?v=20261220a"></script>
-<script src="js/logic3d.js?v=20261220a"></script>
-<script src="js/bb2d.js?v=20261220a"></script>
-<script src="js/elecsolve.js?v=20261220a"></script>
-<script src="js/elec.js?v=20261220a"></script>
-<script src="js/complib.js?v=20261220a"></script>
-<script src="js/hwnet.js?v=20261220a"></script>
-<script src="js/ink.js?v=20261220a"></script>
-<script src="js/reco.js?v=20261220a"></script>
-<script src="js/notes.js?v=20261220a"></script>
-<script src="js/mechcalc.js?v=20261220a"></script>
-<script src="js/mech.js?v=20261220a"></script>
-<script src="js/robocalc.js?v=20261220a"></script>
-<script src="js/robo.js?v=20261220a"></script>
-<script src="js/plccore.js?v=20261220a"></script>
-<script src="js/plc.js?v=20261220a"></script>
-<script src="js/tools.js?v=20261220a"></script>
-<script src="js/dev.js?v=20261220a"></script>
-<script src="js/lab-fig.js?v=20261220a"></script>
-<script src="js/lab.js?v=20261220a"></script>
-<script src="js/sim3d.js?v=20261220a"></script>
-<script src="js/study-core.js?v=20261220a"></script>
-<script src="js/ttimport.js?v=20261220a"></script>
-<script src="js/cloud.js?v=20261220a"></script>
-<script src="js/server-ui.js?v=20261220a"></script>
-<script src="js/avatar.js?v=20261220a"></script>
-<script src="js/study.js?v=20261220a"></script>
-<script src="js/study-import.js?v=20261220a"></script>
-<script src="js/social.js?v=20261220a"></script>
-<script src="js/app.js?v=20261220a"></script>
+<script src="js/devcalc.js?v=20261225a"></script>
+<script src="js/circuit.js?v=20261225a"></script>
+<script src="js/logic3d.js?v=20261225a"></script>
+<script src="js/bb2d.js?v=20261225a"></script>
+<script src="js/elecsolve.js?v=20261225a"></script>
+<script src="js/elec.js?v=20261225a"></script>
+<script src="js/complib.js?v=20261225a"></script>
+<script src="js/hwnet.js?v=20261225a"></script>
+<script src="js/ink.js?v=20261225a"></script>
+<script src="js/reco.js?v=20261225a"></script>
+<script src="js/notes.js?v=20261225a"></script>
+<script src="js/mechcalc.js?v=20261225a"></script>
+<script src="js/mech.js?v=20261225a"></script>
+<script src="js/robocalc.js?v=20261225a"></script>
+<script src="js/robo.js?v=20261225a"></script>
+<script src="js/plccore.js?v=20261225a"></script>
+<script src="js/plc.js?v=20261225a"></script>
+<script src="js/dbcore.js?v=20261225a"></script>
+<script src="js/dbrun.js?v=20261225a"></script>
+<script src="js/dbdata.js?v=20261225a"></script>
+<script src="js/db.js?v=20261225a"></script>
+<script src="js/tools.js?v=20261225a"></script>
+<script src="js/dev.js?v=20261225a"></script>
+<script src="js/lab-fig.js?v=20261225a"></script>
+<script src="js/lab.js?v=20261225a"></script>
+<script src="js/sim3d.js?v=20261225a"></script>
+<script src="js/study-core.js?v=20261225a"></script>
+<script src="js/ttimport.js?v=20261225a"></script>
+<script src="js/cloud.js?v=20261225a"></script>
+<script src="js/server-ui.js?v=20261225a"></script>
+<script src="js/avatar.js?v=20261225a"></script>
+<script src="js/study.js?v=20261225a"></script>
+<script src="js/study-import.js?v=20261225a"></script>
+<script src="js/social.js?v=20261225a"></script>
+<script src="js/app.js?v=20261225a"></script>
 </body>
 </html>
