@@ -31,6 +31,27 @@ class Engine {
     let list; try { list = C.statements(src); } catch (e) { return [{type: 'err', msg: e.message, line: e.line, sql: ''}]; }
     return list.map(st => { const base = {sql: st.text, line: st.line, s: st.s, e: st.e}; try { return Object.assign(base, this.one(st, src)); } catch (e) { return Object.assign(base, {type: 'err', msg: this.explain(e, st), line: e.line || st.line}); } });
   }
+  /* finds the mistakes without running anything: [{from, to, msg, warn, fix}] */
+  check(src){
+    let list; const out = [], at = (l) => { const L = src.split('\n'); let s = 0; for (let i = 0; i < l - 1 && i < L.length; i++) s += L[i].length + 1; return [s, s + (L[l - 1] || '').length]; };
+    try { list = C.statements(src); } catch (e) { const r = at(e.line || 1); return [{from: r[0], to: r[1], msg: e.message}]; }
+    const S = clone(this.S); let changed = false;
+    for (const st of list){
+      const w = st.tk[0].t === 'id' ? st.tk[0].v.toUpperCase() : st.tk[0].v; let msg = '', warn = '';
+      try {
+        if (['CREATE', 'ALTER', 'DROP'].includes(w)){ changed = true; C.applyDDL(S, st, src); continue; }
+        if (['SELECT', 'WITH', 'VALUES', '(', 'INSERT', 'UPDATE', 'DELETE'].includes(w)){ if (changed) continue; this.db.prepare('EXPLAIN ' + C.toSqlite(st.text, this.S)).free(); warn = ['SELECT', 'WITH', '('].includes(w) ? this.lint(st.text) : ['UPDATE', 'DELETE'].includes(w) && !st.tk.some(t => isW(t, 'WHERE')) ? `There is no WHERE: this ${w} changes every row.` : ''; }
+        else if (st.tk[0].t === 'id' && !['PRAGMA', 'USE', 'SET', 'GRANT', 'REVOKE', 'DENY', 'PRINT', 'SPOOL', 'EXIT', 'BEGIN', 'START', 'COMMIT', 'ROLLBACK', 'DESCRIBE', 'DESC', 'EXEC', 'EXECUTE', 'SHOW', 'TRUNCATE', 'REPLACE'].includes(w)) out.push({from: st.s, to: st.tk[0].e, msg: `${st.tk[0].v} is not a SQL command`});
+      } catch (e) { msg = this.explain(e, st); }
+      if (msg) out.push(this.place(msg, st)); else if (warn) out.push({from: st.s, to: st.tk[0].e, msg: warn, warn: true});
+    }
+    return out;
+  }
+  /* the word that an error message is about */
+  place(msg, st){
+    const m = /There is no (?:table named|column) ([^\s]+?)\.?(?: in the tables of this query\.)?(?: Did you mean ([^?]+)\?|$| The)/.exec(msg) || /near "([^"]+)"/.exec(msg) || /^(\S+) is in more than one table/.exec(msg), n = m && m[1].split('.').pop().toLowerCase(), t = n && st.tk.find(k => String(k.v).toLowerCase() === n);
+    return {from: t ? t.s : st.s, to: t ? t.e : st.e, msg, fix: t && m[2] ? m[2] : ''};
+  }
   one(st, src){
     const w = st.tk[0].t === 'id' ? st.tk[0].v.toUpperCase() : st.tk[0].v, w2 = st.tk[1] && st.tk[1].t === 'id' ? st.tk[1].v.toUpperCase() : '';
     if (['CREATE', 'ALTER', 'DROP'].includes(w)){

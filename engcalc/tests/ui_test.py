@@ -960,6 +960,8 @@ def database(browser, base):
     c, pg, errs, bad = open_page(browser, base, viewport={'width': 1366, 'height': 860}, accept_downloads=True)
     go(pg, 'db')
     J = pg.evaluate
+    put = lambda q, t: (pg.wait_for_selector(q + ' .cm-content'), J('([q, t]) => { const e = document.querySelector(q); e.value = t; e.dispatchEvent(new Event("input")); }', [q, t]))
+    val = lambda q: J('q => document.querySelector(q).value', q)
     names = "EC.database.state.erd.nodes.filter(n => n.t !== 'att').map(n => n.name).sort().join()"
     tabs = "EC.database.state.schema.tables.map(t => t.name).sort().join()"
     out = lambda: pg.inner_text('#qout')
@@ -996,7 +998,7 @@ def database(browser, base):
     check('db: mapping steps explained', pg.locator('#ssteps li').count() >= 3)
     pg.click('#stool [data-s="row"]'); check('db: textbook form', pg.locator('#sg .d-ar').count() == 3); pg.click('#stool [data-s="box"]')
     pg.click('#dbconv [data-to="sql"]'); pg.wait_for_selector('#qout .st'); pg.click('#qseg [data-v="script"]')
-    check('db: schema to SQL', 'CREATE TABLE TAKES' in pg.input_value('#ssrc') and 'FOREIGN KEY' in pg.input_value('#ssrc'))
+    check('db: schema to SQL', 'CREATE TABLE TAKES' in val('#ssrc') and 'FOREIGN KEY' in val('#ssrc'))
     pg.click('#ssam'); pg.wait_for_function("EC.database.engine && EC.database.engine.S.tables.length === 4 && /4 tables, 2/.test(document.querySelector('#qout').innerText)")
     check('db: sample rows inserted without errors', 'failed' not in out(), out()[:200])
     pg.select_option('#sdia', 'mysql'); check('db: other SQL dialect', 'failed' not in out() and J("EC.database.prefs.d") == 'mysql'); pg.select_option('#sdia', 'mssql')
@@ -1023,7 +1025,7 @@ def database(browser, base):
 
     # queries
     pg.select_option('#dbex', 'company'); pg.click('#dbt [data-t="sql"]'); pg.click('#qseg [data-v="query"]')
-    run = lambda q: (pg.fill('#qsrc', q), J("document.querySelector('#qout').innerHTML = ''"), pg.click('#qrun'), pg.wait_for_function("document.querySelector('#qout').innerText.length > 3"))
+    run = lambda q: (put('#qsrc', q), J("document.querySelector('#qout').innerHTML = ''"), pg.click('#qrun'), pg.wait_for_function("document.querySelector('#qout').innerText.length > 3"))
     run("SELECT Lname FROM EMPLOYEE WHERE Dno = 5 ORDER BY Lname"); check('db: query result', pg.locator('#qout tbody tr').count() == 4 and 'English' in out())
     run('SELECT Lnam FROM EMPLOYEE'); check('db: helpful error', 'Did you mean Lname' in out(), out())
     run("DELETE FROM DEPENDENT WHERE Sex = 'F'"); check('db: changes are counted', '1 change' in pg.inner_text('#qtabs'))
@@ -1032,13 +1034,13 @@ def database(browser, base):
     run("SELECT '<img src=x onerror=window.hacked=1>' AS a"); check('db: values are shown as text', not J("window.hacked") and pg.locator('#qout img').count() == 0)
     with pg.expect_download() as d: pg.click('#qout [data-csv]')
     check('db: CSV download', d.value.suggested_filename == 'result.csv')
-    pg.click('#qprac'); pg.fill('#qsrc', 'SELECT Fname, Lname FROM EMPLOYEE'); pg.click('#dbprc [data-p="check"]'); pg.wait_for_function("document.querySelector('#pmsg').innerText"); check('db: wrong answer explained', '3 columns' in pg.inner_text('#pmsg'), pg.inner_text('#pmsg'))
-    pg.fill('#qsrc', 'SELECT Salary, Fname, Lname FROM EMPLOYEE WHERE Dno IN (4)'); pg.click('#dbprc [data-p="check"]'); pg.wait_for_function("/Correct/.test(document.querySelector('#pmsg').innerText)"); check('db: right answer accepted in any form', True)
+    pg.click('#qprac'); put('#qsrc', 'SELECT Fname, Lname FROM EMPLOYEE'); pg.click('#dbprc [data-p="check"]'); pg.wait_for_function("document.querySelector('#pmsg').innerText"); check('db: wrong answer explained', '3 columns' in pg.inner_text('#pmsg'), pg.inner_text('#pmsg'))
+    put('#qsrc', 'SELECT Salary, Fname, Lname FROM EMPLOYEE WHERE Dno IN (4)'); pg.click('#dbprc [data-p="check"]'); pg.wait_for_function("/Correct/.test(document.querySelector('#pmsg').innerText)"); check('db: right answer accepted in any form', True)
 
     # algebra
-    pg.fill('#qsrc', "SELECT Lname FROM EMPLOYEE, DEPARTMENT WHERE Dno = Dnumber AND Dname = 'Research'"); pg.click('#qalg'); pg.wait_for_selector('#aout svg')
-    check('db: SQL to algebra', '⋈' in pg.input_value('#asrc') and pg.locator('#aout tbody tr').count() == 4, pg.input_value('#asrc'))
-    pg.fill('#asrc', ''); pg.click('#akeys [data-k="π"]'); pg.keyboard.type('Dname (DEPARTMENT)'); pg.click('#arun'); pg.wait_for_function("document.querySelectorAll('#aout tbody tr').length === 3")
+    put('#qsrc', "SELECT Lname FROM EMPLOYEE, DEPARTMENT WHERE Dno = Dnumber AND Dname = 'Research'"); pg.click('#qalg'); pg.wait_for_selector('#aout svg')
+    check('db: SQL to algebra', '⋈' in val('#asrc') and pg.locator('#aout tbody tr').count() == 4, val('#asrc'))
+    put('#asrc', ''); pg.click('#akeys [data-k="π"]'); pg.keyboard.type('Dname (DEPARTMENT)'); pg.click('#arun'); pg.wait_for_function("document.querySelectorAll('#aout tbody tr').length === 3")
     check('db: algebra keys, result and SQL', 'SELECT' in pg.inner_text('#aout .dbsql'))
     with pg.expect_download() as d: pg.click('#atree')
     check('db: query tree picture', d.value.suggested_filename.endswith('.png'))
@@ -1058,6 +1060,47 @@ def database(browser, base):
         check(f'db: ERD {kind}', os.path.getsize(d.value.path()) > 3000)
     J("document.querySelector('#ecan').focus()"); n = J("EC.database.state.erd.nodes.length"); pg.mouse.click(*at('TRAINER')); pg.keyboard.press('Delete')
     check('db: Delete removes an entity with its attributes', J("EC.database.state.erd.nodes.length") <= n - 5); pg.keyboard.press('Control+z'); check('db: Ctrl+Z', J("EC.database.state.erd.nodes.length") == n)
+
+    # pull lines from the edges
+    pg.select_option('#dbex', 'company'); pg.click('#dbt [data-t="erd"]'); pg.click('#etool [data-e="clr"]')
+    check('db: Clear all empties the page', J("EC.database.state.erd.nodes.length") == 0); pg.locator('.toast button, #toast button').first.click()
+    check('db: Clear all can be undone', J("EC.database.state.erd.nodes.length") > 25); pg.click('#etool [data-e="clr"]')
+    ent('ent', 200, 200, 'A', '_ID_, Name'); ent('ent', 700, 200, 'B', '_Code_'); pg.mouse.click(X + 450, Y + 500)
+    def side(name, dx, dy):
+        b = J("""n => { const g = [...document.querySelectorAll('#ecan .d-n')].find(g => g.textContent.trim() === n).querySelector('rect,polygon,path,ellipse').getBoundingClientRect(); return [g.x, g.y, g.width, g.height]; }""", name)
+        return b[0] + b[2] / 2 + dx * (b[2] / 2 - 2), b[1] + b[3] / 2 + dy * (b[3] / 2 - 2)
+    def pull(a, b, shot=False):
+        pg.mouse.move(*a); check('db: the edge shows it can be pulled', J("document.querySelector('#ecan').classList.contains('wire')")); pg.mouse.down(); pg.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 30, steps=4); pg.mouse.move(*b, steps=4); check('db: a line follows the pointer', pg.locator('#ewire .d-pull').count() == 1); pg.mouse.up()
+    where = J("EC.database.state.erd.nodes[0].x"); pull(side('A', .4, 1), at('B')); pg.keyboard.press('Escape')
+    check('db: edge to entity makes a relationship', J("EC.database.state.erd.links.length") == 2 and J(names) == 'A,B,RELATES' and J("EC.database.state.erd.nodes[0].x") == where, J(names))
+    pull(side('A', .5, 1), (X + 200, Y + 480)); check('db: a line to empty paper asks', pg.is_visible('#epop')); pg.click('#epop [data-new="ent"]'); pg.keyboard.type('C'); pg.keyboard.press('Enter'); pg.keyboard.press('Escape')
+    check('db: related entity made', J("EC.database.state.erd.nodes.filter(n => n.t !== 'att').length") == 5 and J("EC.database.state.erd.links.length") == 4, J(names))
+    pull(side('C', 1, .3), at('RELATES')); check('db: edge to a relationship makes it ternary', J("(() => { const D = EC.database.state.erd, r = D.nodes.find(n => n.name === 'RELATES'); return D.links.filter(l => l.rel === r.id).length; })()") == 3)
+    pull(side('Name', 0, 1), at('B')); check('db: an attribute moves to another entity', J("(() => { const n = EC.database.state.erd.nodes; return n.find(a => a.name === 'Name').of === n.find(b => b.name === 'B').id; })()"))
+    n = J("EC.database.state.erd.links.length"); pull(side('A', -1, .2), (X + 60, Y + 420)); pg.keyboard.press('Escape'); check('db: Escape drops the line', J("EC.database.state.erd.links.length") == n and not pg.is_visible('#epop'))
+    pg.click('#dbt [data-t="schema"]'); pg.click('#stool [data-s="clr"]'); check('db: Clear all in Schema', J("EC.database.state.schema.tables.length") == 0)
+    J("EC.database.setScript('CREATE TABLE P (ID INT PRIMARY KEY, X INT); CREATE TABLE Q (No INT PRIMARY KEY, Pid VARCHAR(9));')"); pg.click('#dbt [data-t="sql"]'); pg.click('#dbconv [data-to="schema"]'); pg.wait_for_timeout(300)
+    tb = lambda n, c: J("""([n, c]) => { const t = EC.database.state.schema.tables.find(t => t.name === n), p = new DOMPoint(t.x + 4, t.y + 35 + c * 22 + 11).matrixTransform(document.querySelector('#sg').getScreenCTM()); return [p.x, p.y]; }""", [n, c])
+    a, b = tb('Q', 1), tb('P', 0); pg.mouse.move(*a); pg.mouse.down(); pg.mouse.move(a[0] - 30, a[1] + 40, steps=3); pg.mouse.move(b[0] + 30, b[1], steps=4); pg.mouse.up()
+    check('db: column pulled to a key is a foreign key', J("JSON.stringify(EC.database.state.schema.tables.find(t => t.name === 'Q').fks.map(f => [f.cols, f.ref, f.rcols]))") == '[[["Pid"],"P",["ID"]]]' and J("EC.database.state.schema.tables.find(t => t.name === 'Q').cols[1].type") == 'INT', J("JSON.stringify(EC.database.state.schema.tables.map(t => t.fks))"))
+
+    # the editor writes with you
+    pg.select_option('#dbex', 'company'); pg.click('#dbt [data-t="sql"]'); pg.click('#qseg [data-v="query"]'); pg.wait_for_selector('#qout .st'); put('#qsrc', '')
+    q = pg.locator('#qsrc').bounding_box(); check('db: SQL is in the main area', q['width'] > 850 and q['height'] > 200, str(q))
+    def typed(t, *keys):
+        put('#qsrc', ''); pg.click('#qsrc .cm-content'); pg.keyboard.type(t, delay=6)
+        for k in keys: pg.wait_for_timeout(260); pg.keyboard.press(k)
+        return val('#qsrc')
+    check('db: < writes <>', typed('a <') == 'a <>'); check('db: the next key drops it', typed('a <5') == 'a <5' and typed('a <= 5') == 'a <= 5' and typed('a < 5') == 'a < 5'); check('db: > keeps it', typed('a <> 5') == 'a <> 5' and typed('a <', 'Tab') == 'a <>'); check('db: Backspace removes both', typed('a <', 'Backspace') == 'a ')
+    check('db: ( and quotes are closed', typed("f('x") == "f('x')" and typed("f('x')") == "f('x')"); check('db: < in a text stays alone', typed("'a<") == "'a<'")
+    pg.click('#qsrc .cm-content'); put('#qsrc', ''); pg.keyboard.type('ab'); check('db: typed letters light up', pg.locator('#qsrc .cm-light .lit').count() >= 1); pg.keyboard.press('Backspace'); pg.wait_for_selector('#qsrc .cm-light .gone'); check('db: deleted letters burn', True); pg.wait_for_timeout(1000); check('db: the light goes out', pg.locator('#qsrc .cm-light span').count() == 0)
+    typed('SELECT * FROM EMPLOYEE E JOIN '); pg.wait_for_selector('#qsrc .cm-tooltip-autocomplete li'); pg.wait_for_timeout(120); pg.keyboard.press('Tab')
+    check('db: JOIN completed from the foreign key', val('#qsrc').endswith('JOIN DEPARTMENT ON E.Dno = DEPARTMENT.Dnumber'), val('#qsrc'))
+    typed('SELECT Lnam FROM EMPLOYEE'); pg.wait_for_selector('#qsrc .cm-lintRange-error'); check('db: mistake underlined while typing', pg.inner_text('#qsrc .cm-lintRange-error') == 'Lnam' and '1 error' in pg.inner_text('#qstat'))
+    pg.hover('#qsrc .cm-lintRange-error'); pg.click('.cm-diagnosticAction'); check('db: quick fix', val('#qsrc') == 'SELECT Lname FROM EMPLOYEE', val('#qsrc'))
+    pg.click('#qbar [data-q="fmt"]'); check('db: Format', val('#qsrc') == 'SELECT Lname\nFROM EMPLOYEE'); pg.click('#qsrc .cm-content'); pg.keyboard.press('F5'); pg.wait_for_function("document.querySelectorAll('#qout tbody tr').length === 8")
+    pg.click('#qbar [data-q="clr"]'); check('db: Clear all in SQL', val('#qsrc') == ''); pg.locator('.toast button, #toast button').first.click(); check('db: and its undo', val('#qsrc').startswith('SELECT Lname'))
+    pg.click('#qseg [data-v="script"]'); pg.wait_for_timeout(1500); check('db: the example script has no false errors', pg.inner_text('#qstat [data-er]') == 'No errors', pg.inner_text('#qstat')); pg.click('#qseg [data-v="query"]')
     check('db: no page errors', not errs and not bad, str(errs[:3] + bad[:3])); c.close()
 
     # finger: tap tools, convert, run
