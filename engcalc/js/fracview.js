@@ -68,6 +68,13 @@ function fracHTML(src){
     let x;
     if (s[i] === '(' || s[i] === '['){ const c = s[i], close = c === '(' ? ')' : ']'; i++; const inner = seq(close); const closed = s[i] === close; if (closed) i++; x = {k: 'grp', h: esc(c) + join(inner) + (closed ? esc(close) : ''), inner: join(inner), br: c, t: c + text(inner) + (closed ? close : '')}; }
     else { let j = i; while (j < s.length && OP.test(s[j])) j++; const t = s.slice(i, j); i = j; x = {k: 'atom', h: esc(t), t}; }
+    // a power written after it belongs to it: 1/x^2 is 1 over x², not (1/x)²
+    for (;;){ let j = i; while (s[j] === ' ') j++;
+      if (s[j] !== '^') break;
+      i = j + 1; while (s[i] === ' ') i++;
+      const p = operand();
+      x = {k: 'atom', h: x.h + '^' + p.h, t: x.t + '^' + p.t};
+    }
     if (sign) x = {k: 'atom', h: esc(sign) + inside(x), t: sign + x.t};
     return x;
   }
