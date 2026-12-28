@@ -421,6 +421,7 @@ function props(){
     s += `<label class="field">Type <select class="inp" data-f="t" style="width:auto;min-height:38px;padding:4px 6px;font-size:13px;direction:ltr">${Object.entries(DEPT).map(([k, n]) => `<option value="${k}" ${p.t === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
     s += `<label class="field">k ${inp('k', p.k, '0.25', 70)}</label>`;
     s += `<label class="field">${X.VCTL[p.t] ? 'v<sub>x</sub> across' : 'i<sub>x</sub> through'} <select class="inp" data-f="ctl" style="width:auto;min-height:38px;padding:4px 6px;direction:ltr"><option value="">—</option>${rs.map(q => `<option ${q.lab === p.ctl ? 'selected' : ''}>${esc(q.lab)}</option>`).join('')}</select></label>`;
+    if (X.VCTL[p.t]) s += '<span class="hint">For any two nodes: place a voltmeter between them and choose it here.</span>';
   }
   if (p.t === 'T') s += `<label class="field">Terminal <select class="inp" data-f="lab" style="width:auto;min-height:38px"><option ${p.lab === 'a' ? 'selected' : ''}>a</option><option ${p.lab === 'b' ? 'selected' : ''}>b</option></select></label>`;
   s += `<span style="flex:1"></span>${TW3(p.t) ? '<button class="btn sm" data-a="rot">Rotate ⟳</button>' : ''}<button class="btn sm" data-a="del">Delete</button></div>`;

@@ -388,6 +388,7 @@ function table(){
   tb.innerHTML = `<table class="t" style="width:100%"><thead><tr><th>#</th>${ins.map(p => `<th>${esc(p.lab)}</th>`).join('')}${outs.map(p => `<th style="color:var(--acc)">${esc(p.lab)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr class="${r.m === cur ? 'cur' : ''}" data-m="${r.m}"><td class="mut">${r.m}</td>${r.i.map(b => `<td>${b}</td>`).join('')}${r.o.map(b => `<td><b>${b}</b></td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const cr = tb.querySelector('tr.cur'); if (cr && cr.scrollIntoView) cr.scrollIntoView({block: 'nearest'});
 }
+EC.share.bar($('#tt'), () => [$('#texp'), $('#ttab')], 'Logic circuit: truth table and expressions', () => { const q = svg.cloneNode(true), b = gw.getBBox(), g = gp.getBBox(), x = Math.min(b.x, g.x) - 20, y = Math.min(b.y, g.y) - 20, w = Math.max(b.x + b.width, g.x + g.width) - x + 20, h = Math.max(b.y + b.height, g.y + g.height) - y + 20; q.querySelectorAll('.hit,#ctmp,rect[fill^=url]').forEach(n => n.remove()); q.setAttribute('viewBox', `${x} ${y} ${w} ${h}`); q.removeAttribute('style'); q.setAttribute('width', Math.min(w, 700)); return q.outerHTML; });
 $('#ttab').addEventListener('click', e => { // tap a row to apply those inputs
   const r = e.target.closest('tr[data-m]'); if (!r) return;
   const ins = C.parts.filter(p => p.t === 'IN').sort((a, b) => a.lab.localeCompare(b.lab, 'en', {numeric: true})), n = ins.length, m = +r.dataset.m;

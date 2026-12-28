@@ -50,7 +50,8 @@ def check(name, ok, detail=''):
 def serve():
     """Serve the project folder on a free localhost port; return its base URL."""
     handler = functools.partial(QuietHandler, directory=ROOT)
-    httpd = socketserver.TCPServer(('127.0.0.1', 0), handler)
+    httpd = socketserver.ThreadingTCPServer(('127.0.0.1', 0), handler)
+    httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return f'http://127.0.0.1:{httpd.server_address[1]}/', httpd
 
@@ -111,6 +112,10 @@ def contrast(pg, sel):
                        return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
       const a = L(rgb(cs.color)), b = L(rgb(cs.backgroundColor));
       return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }""", sel)
+
+
+def lab_ready(pg):
+    pg.wait_for_function("document.querySelector('#lstat').textContent.startsWith('Ready')", timeout=20000)
 
 
 def desktop(browser, base):
@@ -321,16 +326,14 @@ def desktop(browser, base):
 
     # lab: MATLAB-style code runs in a worker; output, workspace and figures come back
     go(pg, 'lab')
-    def lab_ready():
-        pg.wait_for_function("document.querySelector('#lstat').textContent.startsWith('Ready')", timeout=20000)
     pg.click('#lcmd')
     pg.keyboard.type('A = magic(3); d = det(A)')
     pg.keyboard.press('Enter')
-    lab_ready()
+    lab_ready(pg)
     check('lab: command runs', 'd = -360' in pg.inner_text('#lout'), pg.inner_text('#lout')[-120:])
     pg.keyboard.type('x = linspace(0, 2*pi); plot(x, sin(x)); title("sine")')
     pg.keyboard.press('Enter')
-    lab_ready()
+    lab_ready(pg)
     pg.wait_for_timeout(300)
     check('lab: figure drawn', pg.locator('#lcv').is_visible() and pg.evaluate("document.querySelector('#lcv').width") > 100)
     check('lab: figure tab', pg.locator('#lfigbar [data-fig="1"]').count() == 1)
@@ -342,13 +345,13 @@ def desktop(browser, base):
     pg.click('#lcmd')
     pg.keyboard.type('nosuchfn(1)')
     pg.keyboard.press('Enter')
-    lab_ready()
+    lab_ready(pg)
     check('lab: errors shown in red', pg.locator('#lout .err').count() >= 1)
     pg.select_option('#lex', 'Symbolic math')
-    lab_ready()
+    lab_ready(pg)
     check('lab: symbolic example', '3*x^2 - 12*x + 11' in pg.inner_text('#lout'), pg.inner_text('#lout')[-200:])
     pg.select_option('#lex', 'Control: step & Bode')
-    lab_ready()
+    lab_ready(pg)
     check('lab: control example', 'Continuous-time transfer function.' in pg.inner_text('#lout'))
     check('lab: two figures', pg.locator('#lfigbar [data-fig]').count() >= 2)
     pg.click('#lcmd')
@@ -360,9 +363,17 @@ def desktop(browser, base):
     pg.wait_for_timeout(300)
     check('lab: stop', 'terminated' in pg.inner_text('#lout') and pg.text_content('#lstat').startswith('Ready'))
     pg.click('#lrun')
-    lab_ready()
+    lab_ready(pg)
     check('lab: editor file runs', 'm = ' in pg.inner_text('#lout'), pg.inner_text('#lout')[-120:])
 
+    check('laptop: no page errors', not errs, str(errs[:3]))
+    check('laptop: no missing files', not bad, str(bad[:3]))
+    c.close()
+
+
+def bench(browser, base):
+    """Arduino bench, logic blocks and the breadboard."""
+    c, pg, errs, bad = open_page(browser, base, viewport={'width': 1366, 'height': 768})
     # Arduino simulator: code compiles, runs on the 3D bench, parts show what the code writes
     go(pg, 'sim')
     pg.wait_for_function('EC.sim && EC.sim.ready', timeout=20000)
@@ -573,11 +584,19 @@ void loop(){}`, [{t:'sr595',id:'s',x:100,z:0,p:{}},{t:'ic',id:'i',x:60,z:70,p:{}
     go(pg, 'lab')
     a = write('#lsrc', 'if 1 > 0\ny = [1 2]\';\nend\nfor', 'Tab'); check('lab: indentation, transpose and the for block', a == "if 1 > 0\n    y = [1 2]';\nend\nfor i = 1:n\n    \nend", a)
     write('#lsrc', 'x = (1 + 2'); pg.keyboard.press('End'); pg.keyboard.press('Backspace'); pg.wait_for_selector('#lsrc .cm-lintRange-error'); check('lab: open bracket marked', pg.inner_text('#lsrc .cm-lintRange-error') == '(')
-    a = write('#lsrc', "%% one\nq1 = 11\n%% two\nq2 = 22"); pg.keyboard.press('Control+Enter'); lab_ready(); check('lab: Ctrl+Enter runs the section once', pg.inner_text('#lout').count('q2 = 22') == 1 and 'q1 = 11' not in pg.inner_text('#lout'), pg.inner_text('#lout')[-150:])
+    a = write('#lsrc', "%% one\nq1 = 11\n%% two\nq2 = 22"); pg.keyboard.press('Control+Enter'); lab_ready(pg); check('lab: Ctrl+Enter runs the section once', pg.inner_text('#lout').count('q2 = 22') == 1 and 'q1 = 11' not in pg.inner_text('#lout'), pg.inner_text('#lout')[-150:])
     n0 = pg.evaluate("document.querySelector('#lsrc').value"); pg.click('#lfiles [data-f="myfun.m"]'); pg.click('#lsrc .cm-content'); m0 = pg.evaluate("document.querySelector('#lsrc').value"); pg.keyboard.press('Control+z'); check('lab: undo stays inside the open file', pg.evaluate("document.querySelector('#lsrc').value") == m0 and m0 != n0)
     go(pg, 'sim')
     pg.click('#arstop') if pg.is_enabled('#arstop') else None
 
+    check('laptop: no page errors', not errs, str(errs[:3]))
+    check('laptop: no missing files', not bad, str(bad[:3]))
+    c.close()
+
+
+def screens(browser, base):
+    """Mech, robots, PLC, tools and solver additions, theme, accessibility."""
+    c, pg, errs, bad = open_page(browser, base, viewport={'width': 1366, 'height': 768})
     # machine design: an example fills results
     go(pg, 'mech')
     opts = pg.eval_on_selector_all('#mex option', 'o => o.map(x => x.value).filter(Boolean)')
@@ -627,6 +646,32 @@ void loop(){}`, [{t:'sr595',id:'s',x:100,z:0,p:{}},{t:'ic',id:'i',x:60,z:70,p:{}
     check('plc: 16 mA = 75 %', '75 %' in pg.inner_text('#c4o'), pg.inner_text('#c4o'))
     check('plc: 8K × 16 bits', '131,072' in pg.inner_text('#cmo'))
     pg.click('#ptabs [data-t="lad"]')
+
+    # calculator: errors in plain words, variables panel
+    go(pg, 'calc')
+    for q, want in (('5 m + 2', 'plain number'), ('5 V * 2 A to m', 'power'), ('2*(3+', 'not finished'), ('foo+1', 'not defined'), ('[1,2;3,4]*[1,2,3]', '2 columns')):
+        pg.fill('#cinp', q); pg.press('#cinp', 'Enter'); check(f'calc: {q} explained', want in pg.locator('#hist .a').last.inner_text(), pg.locator('#hist .a').last.inner_text())
+    pg.fill('#cinp', 'Rx = 4.7'); pg.press('#cinp', 'Enter'); pg.click('#cvars summary'); check('calc: variables listed', 'Rx = 4.7' in pg.inner_text('#cvl')); pg.click('#cvl [data-vd="Rx"]'); check('calc: variable removed', 'Rx' not in pg.inner_text('#cvl')); pg.click('#cvars summary')
+    js = lambda q: pg.evaluate('q => document.querySelector(q).click()', q)  # the on-screen keypad may cover a button
+    # solver: widen the range, Taylor with remainder
+    go(pg, 'solve'); js('#v-solve [data-tab="eq"]'); pg.fill('#seq', 'e^(x/50) = 20'); pg.fill('#sa', '0'); pg.fill('#sb', '5'); js('#sgo'); check('solve: says no root here', 'No real root' in pg.inner_text('#sout')); js('#swide'); pg.wait_for_timeout(200); js('#swide'); pg.wait_for_timeout(300); check('solve: wider range finds it', '149.786' in pg.inner_text('#sout'), pg.inner_text('#sout'))
+    js('#v-solve [data-tab="calc"]'); pg.fill('#sf', 'e^x'); pg.fill('#sx0', '0'); pg.select_option('#stn', '4'); pg.fill('#stx', '1'); js('#sgo'); t = pg.inner_text('#sout'); check('solve: Taylor and remainder', '5 non-zero terms' in t and '2.70833' in t and '0.00995' in t, t); check('solve: copy and print', pg.locator('#v-solve .shbar').is_visible())
+    # tools
+    tb = lambda k: js(f'#v-tools [data-tab="{k}"]')
+    go(pg, 'tools'); tb('base'); pg.fill('#bv', '-128'); t = pg.inner_text('#bout'); check('tools: signed range', '-128 … 127' in t and '0 … 255' in t and '1000 0000  = -128' in t, t)
+    tb('kmap'); pg.click('#tbody [data-n="5"]'); [pg.click(f'#tbody [data-m="{m}"]') for m in (0, 2, 16, 18)]; check('tools: 5-variable K-map', "F = B′C′E′" in pg.inner_text('#tbody .res').replace('·', ''), pg.inner_text('#tbody .res')[:200]); check('tools: 32 cells', pg.locator('#tbody [data-m]').count() == 32)
+    tb('table'); pg.fill('#tf', 'x^2'); pg.fill('#ts', '1'); pg.fill('#tstep', '1'); pg.fill('#tn', '3'); pg.fill('#tm', '1.1, 4, 8.1'); js('#tgo'); check('tools: measured against calculated', all(x in pg.inner_text('#tout') for x in ('10.00', '-10.00')), pg.inner_text('#tout'))
+    with pg.expect_download() as dl: js('#txlsx')
+    import zipfile; z = zipfile.ZipFile(dl.value.path()); check('tools: xlsx file is sound', z.testzip() is None and '<v>8.1</v>' in z.read('xl/worksheets/sheet1.xml').decode())
+    tb('units'); check('tools: electrical quantities', all(x in pg.inner_text('#ucat') for x in ('Voltage', 'Capacitance', 'Charge')))
+    tb('res'); js('[data-nb="5"]'); pg.fill('#rv', '4.99k'); check('tools: five bands', 'Yellow – White – White – Brown – Brown' in pg.inner_text('#rout'), pg.inner_text('#rout')); js('[data-nb="4"]'); pg.fill('#rv', '4.7k'); check('tools: four bands', 'Yellow – Violet – Red – Gold' in pg.inner_text('#rout'), pg.inner_text('#rout'))
+    tb('const'); pg.fill('#tk', '400'); check('tools: thermal voltage at 400 K', '0.034469' in pg.inner_text('#tbody')); pg.fill('#tk', '300')
+    # graph: readout under the mouse, picture; shortcuts window; logic share bar
+    go(pg, 'graph'); bb = pg.locator('#gcv').bounding_box(); pg.mouse.move(bb['x'] + bb['width'] / 2 + 30, bb['y'] + bb['height'] / 2 - 25); pg.wait_for_timeout(200); check('graph: value under the mouse', 'y1(' in pg.inner_text('#gtip'), pg.inner_text('#gtip'))
+    with pg.expect_download() as dl: pg.click('#gpng')
+    check('graph: picture saved', os.path.getsize(dl.value.path()) > 3000)
+    pg.click('#keysb'); check('shortcuts window', 'Undo / redo' in pg.inner_text('.keyw')); pg.keyboard.press('Escape'); check('shortcuts closes', pg.locator('.keyw').count() == 0)
+    go(pg, 'circuit'); check('logic: copy and print', pg.locator('#tt .shbar').is_visible())
 
     # theme toggle keeps the browser bar colour in step, contrast stays AA
     go(pg, 'solve')
@@ -1094,7 +1139,7 @@ def database(browser, base):
     run("SELECT Lname FROM EMPLOYEE WHERE Dno = 5 ORDER BY Lname"); check('db: query result', pg.locator('#qout tbody tr').count() == 4 and 'English' in out())
     run('SELECT Lnam FROM EMPLOYEE'); check('db: helpful error', 'Did you mean Lname' in out(), out())
     run("DELETE FROM DEPENDENT WHERE Sex = 'F'"); check('db: changes are counted', '1 change' in pg.inner_text('#qtabs'))
-    pg.reload(); pg.wait_for_load_state('networkidle'); pg.wait_for_selector('#qtabs [data-log]'); run('SELECT COUNT(*) FROM DEPENDENT'); check('db: changes stay after a reload', '3' == pg.inner_text('#qout tbody td'), out())
+    pg.reload(); pg.wait_for_selector('#qtabs [data-log]'); run('SELECT COUNT(*) FROM DEPENDENT'); check('db: changes stay after a reload', '3' == pg.inner_text('#qout tbody td'), out())
     pg.click('#qtabs [data-log="reset"]'); pg.wait_for_timeout(200); run('SELECT COUNT(*) FROM DEPENDENT'); check('db: reset brings the rows back', '7' == pg.inner_text('#qout tbody td'))
     run("SELECT '<img src=x onerror=window.hacked=1>' AS a"); check('db: values are shown as text', not J("window.hacked") and pg.locator('#qout img').count() == 0)
     with pg.expect_download() as d: pg.click('#qout [data-csv]')
@@ -1190,7 +1235,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(headless=True)
         PHONE.update(p.devices['iPhone 13'])
-        parts = {'desktop': lambda: desktop(b, base), 'db': lambda: database(b, base), 'sheets': lambda: sheets(b, base), 'study': lambda: (study(b, base), timetable(b, base)),
+        parts = {'desktop': lambda: desktop(b, base), 'bench': lambda: bench(b, base), 'screens': lambda: screens(b, base), 'db': lambda: database(b, base), 'sheets': lambda: sheets(b, base), 'study': lambda: (study(b, base), timetable(b, base)),
                  'phones': lambda: [phone(b, base, {'name': dev, 'ctx': dict(p.devices[dev])}) for dev in ('iPhone 13', 'Pixel 7', 'iPhone SE', 'iPhone 13 landscape')]}
         for part in sys.argv[1:] or parts:   # a phone name runs that phone only, e.g.  ui_test.py 'Pixel 7'
             parts[part]() if part in parts else phone(b, base, {'name': part, 'ctx': dict(p.devices[part])})

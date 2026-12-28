@@ -218,6 +218,13 @@ Three screens built from the same worksheet (`js/sheet.js`): pick a problem, loa
 - **Electrical** (`js/calc-electric.js`): Ohm's law from any two values, dividers, Δ–Y, source transformation; phasors, impedance, resonance, AC power and power-factor correction; C and L combinations, magnetic circuits, mutual inductance, transformers.
 - **Mechatronics** (`js/calc-mecha.js`): sensor scaling and linearity, Wheatstone and strain-gauge bridges, op-amp circuits, RC filters, RMS and dB; ADC codes and aliasing; first- and second-order response, mass–spring–damper, block diagrams with poles and step response; DC motor, gears, stepper, PWM, servo, differential drive, H-bridge, relay driver; timers, baud rate, Arduino pins.
 
+## Tools, solver and graph extras
+
+- **Calc** explains an error in plain words (which units do not match, which bracket is missing) and lists the variables and functions you defined.
+- **Solve:** when no root is found it offers a range ten times wider; Taylor series of any order up to 8 with the Lagrange remainder and a check at a chosen x.
+- **Tools:** signed and unsigned range and two's complement steps, 5-variable K-map (two linked maps), measured values against the calculated ones with the error, `.xlsx` export (`js/xlsx.js`), separate electrical quantities, 5-band resistors, thermal voltage at any temperature.
+- **Graph:** the value under the mouse pointer (tap on a phone) and a PNG export. **Logic** and **Solve** have the same Copy / Print bar as the calculators. The keyboard button, or `?`, lists every shortcut.
+
 ## Linear algebra and Practice
 
 - **Linear algebra** (`js/linalg.js`): systems by Gauss–Jordan, back substitution or Cramer, inverse, determinant, LU, Gauss–Seidel; rank, null space, independence, coordinates, projection, Gram–Schmidt; eigenvalues, diagonalization, powers, Markov chains; matrix operations and the Hill cipher. Every row operation is written out, and rational entries stay exact fractions. Grids go up to 6 × 6 and accept a paste from a spreadsheet. **Solve** opens the same matrix or system here with its steps.
@@ -335,7 +342,7 @@ node tests/robo.test.js   # mobile-robot kinematics vs. hand formulas: drives, o
 node tests/plc.test.js    # PLC: book figures and problems as truth tables, every instruction, scan order, traffic light, P offset, PI/PID, 4–20 mA, Fig 14-16 (48 checks)
 node tests/code.test.js   # Arduino and MATLAB editors: suggestions, function help, error places and fixes, indentation of every example
 node tests/db.test.js     # database: every example ERD ⇄ schema ⇄ SQL in 4 dialects and run, errors, algebra = its SQL, 300 random normalizations (848 checks)
-python3 tests/ui_test.py db   # one part of the UI tests: desktop, db, study or phones (they can run side by side)
+python3 tests/ui_test.py db   # one part of the UI tests: desktop, bench, screens, sheets, db, study or phones (they can run side by side)
 node tests/elec.test.js   # 600 random circuits: KCL/KVL, nodal = mesh = MNA, superposition, Thévenin; 340 diode/Zener/BJT/MOSFET/pot/NTC/meter circuits vs. hand formulas
 node tests/study.test.js  # study engine: XP rules, levels and ranks, tasks, spaced review, readiness, grades, attendance, streak, focus timer (85 checks)
 node tests/ttimport.test.js  # timetable import on OCR text of real lecture/exam timetables and a Google Calendar week, paste, CSV, HTML, .ics, grid tables, merged day cells, right-to-left grids, cell borders, PDF text, exam lists in the shapes real universities publish and common OCR slips (80 checks)

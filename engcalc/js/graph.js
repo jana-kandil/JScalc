@@ -11,7 +11,7 @@ v.innerHTML = `<div class="gwrap">
   <div class="gout scroll" id="gout"></div>
  </aside>
  <div class="cv" id="gcv"><canvas id="gcan"></canvas><canvas id="g3c" hidden></canvas><div class="g3i" id="g3i" hidden></div>
-  <div class="cvtools"><button class="btn sm pri" id="gana">Analyze</button><button class="btn sm" id="g3d" aria-pressed="false" title="3D view: z = f(x, y) surfaces as star clouds">3D</button><button class="btn sm" id="gzi" aria-label="Zoom in">+</button><button class="btn sm" id="gzo" aria-label="Zoom out">−</button><button class="btn sm" id="ghome">Home</button></div>
+  <div class="cvtools"><button class="btn sm pri" id="gana">Analyze</button><button class="btn sm" id="g3d" aria-pressed="false" title="3D view: z = f(x, y) surfaces as star clouds">3D</button><button class="btn sm" id="gzi" aria-label="Zoom in">+</button><button class="btn sm" id="gzo" aria-label="Zoom out">−</button><button class="btn sm" id="ghome">Home</button><button class="btn sm" id="gpng" title="Save the picture of the graph">PNG</button></div>
   <div class="tip" id="gtip"></div></div>
 </div>`;
 let F = EC.store.get('gfns', [{src: 'sin(x)', on: true}, {src: 'x^2/4 - 1', on: true}]);
@@ -159,6 +159,8 @@ box.addEventListener('pointermove', e => {
     if (moved){ view.cx = pan.cx - dx / view.s; view.cy = pan.cy + dy / view.s; tip.style.display = 'none'; trace = null; draw(); }
   }
 });
+// with a mouse, the point under the pointer is read all the time; on a phone, tap the curve
+let hv = 0; box.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons || ptrs.size || on3 || e.target.closest('.cvtools')) return; const x = e.offsetX, y = e.offsetY; if (!hv) hv = requestAnimationFrame(() => { hv = 0; doTrace(x, y); }); });
 const up = e => {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.delete(e.pointerId);
@@ -186,7 +188,7 @@ $('#flist').addEventListener('click', e => {
   if (d){ const k = +d.dataset.d, old = F.splice(k, 1)[0]; compile(); list(); marks = []; draw(); save(); if (on3) build3();
     if (old && old.src) EC.toast('Function removed', 'Undo', () => { F.splice(k, 0, old); compile(); list(); marks = []; draw(); save(); if (on3) build3(); }); }
 });
-$('#gadd').addEventListener('click', () => { if (F.length >= 6) return; F.push({src: '', on: true}); compile(); list(); save(); const ins = document.querySelectorAll('#flist .inp'); ins[ins.length - 1].focus(); });
+$('#gadd').addEventListener('click', () => { if (F.length >= 6) return EC.toast('The list holds up to 6 functions.'); F.push({src: '', on: true}); compile(); list(); save(); const ins = document.querySelectorAll('#flist .inp'); ins[ins.length - 1].focus(); });
 $('#gcode').addEventListener('click', () => { const on = F.filter(f => f.on && f.src.trim()); if (!on.length){ EC.toast('Type a function first'); return; }
   EC.exprCodeView(on.map((f, i) => ({expr: clean(f.src), name: 'y' + (F.indexOf(f) + 1)})), {title: 'Functions → code'}); });
 $('#gder').addEventListener('click', e => { deriv = !deriv; e.currentTarget.setAttribute('aria-pressed', deriv); draw(); });
@@ -195,6 +197,8 @@ $('#gana').addEventListener('click', analyse);
 function hint3(){ const any = F.some(f => f.on && f.src.trim() && usesY(f.src)); $('#g3d').classList.toggle('pri', any && !on3); }
 $('#gzi').addEventListener('click', () => zoomAt(W / 2, Hh / 2, 1.5));
 $('#gzo').addEventListener('click', () => zoomAt(W / 2, Hh / 2, 1 / 1.5));
+$('#gpng').addEventListener('click', () => { if (on3){ render3(); } const o = document.createElement('canvas'), s = on3 ? c3 : can; o.width = s.width; o.height = s.height; const q = o.getContext('2d'); q.fillStyle = EC.theme() === 'light' ? '#ffffff' : '#040507'; q.fillRect(0, 0, o.width, o.height); q.drawImage(s, 0, 0); let y = 22 * dpr; q.font = `${13 * dpr}px monospace`; if (!on3) F.forEach((f, i) => { if (!f.on || !f.src.trim()) return; q.fillStyle = col(i); q.fillText(`y${i + 1} = ${clean(f.src)}`, 12 * dpr, y); y += 18 * dpr; });
+  o.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'graph.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }); });
 $('#ghome').addEventListener('click', () => { view = {cx: 0, cy: 0, s: 50}; marks = []; trace = null; tip.style.display = 'none'; draw(); });
 // ----- 3D: z = f(x, y) surfaces (and y = f(x) curves) as clouds of stars, orbit by dragging -----
 const c3 = $('#g3c'), info = $('#g3i');

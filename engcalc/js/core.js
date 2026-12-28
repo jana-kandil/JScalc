@@ -143,6 +143,8 @@ N.integrate = (f, a, b) => {
   const tb = isFinite(b) ? (b === 0 ? 0 : (-1 + Math.sqrt(1 + 4 * b * b)) / (2 * b)) : 1 - 1e-9;
   return N.simpson(g, ta, tb);
 };
+// both sides agree: f(a) itself when f is continuous there, else the middle of the two sides (their first-order errors cancel)
+N.limVal = (f, a, L) => { const m = (L.left + L.right) / 2, y = isFinite(a) ? f(a) : NaN; return isFinite(y) && Math.abs(y - m) < 1e-5 * Math.max(1, Math.abs(m)) ? y : Math.round(m * 1e9) / 1e9; };
 N.limit = (f, a) => {
   const side = s => { let last = NaN; for (let k = 3; k <= 9; k++){ const v = f(a + s * Math.pow(10, -k)); if (isFinite(v)) last = v; } return last; };
   const L = side(-1), Rr = side(1);
@@ -259,7 +261,7 @@ function makeFns(){
     const v = args[1] ? args[1].name : 'x', a = val(args[2], scope), c = args[0].compile();
     const f = x => { const y = c.evaluate(subScope(scope, v, x)); return typeof y === 'number' ? y : NaN; };
     const {left, right} = N.limit(f, a);
-    if (Math.abs(left - right) < 1e-5 * Math.max(1, Math.abs(left))) return N.clean(Math.round(left * 1e9) / 1e9);
+    if (Math.abs(left - right) < 1e-5 * Math.max(1, Math.abs(left))) return N.clean(isFinite(left) ? N.limVal(f, a, {left, right}) : left);
     throw new Error(`The limit does not exist: from the left ${F.num(left)}, from the right ${F.num(right)}`);
   }
   function par(a, b){ return R.divide(R.multiply(a, b), R.add(a, b)); } // parallel resistors

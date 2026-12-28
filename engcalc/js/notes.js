@@ -298,7 +298,7 @@ function cardTable(b, i){
   const o0 = b.outs.map((o, k) => { const r = LG.sop(b.n, o.ones, o.dcs, b.names); return `${b.onames[k]} = Σm(${o.ones.join(',')})${o.dcs.length ? ` + d(${o.dcs.join(',')})` : ''} ⇒ <b>${b.onames[k]} = ${r.expr}</b>`; }).join('<br>');
   const acts = [!has('kmap') ? `<button class="btn sm pri" data-a="kmap" data-i="${i}">Draw the K-map${b.nOut > 1 ? 's' : ''}</button>` : '',
     has('kmap') && !has('logic') ? `<button class="btn sm pri" data-a="logic" data-i="${i}">Draw the logic circuit</button>` : '',
-    has('kmap') ? `<button class="btn sm" data-a="sim" data-i="${i}">Open in Logic simulator</button>` : ''].join('');
+    b.outs.length ? `<button class="btn sm" data-a="sim" data-i="${i}">Open in Logic simulator</button>` : ''].join('');
   return `<div class="card nsc"><div class="row nsh"><span><b>Truth table</b>: ${b.n} input${b.n > 1 ? 's' : ''} (${b.names.join(', ')}) → ${b.onames.join(', ')}</span><button class="nb nx" data-a="dis" data-i="${i}" title="Dismiss">✕</button></div>
    <div class="nsr">${o0}</div>${b.missing.length ? `<p class="hint">Rows ${b.missing.join(', ')} are missing: treated as don't-care.</p>` : ''}
    <p class="hint">${!has('kmap') ? 'Want the Karnaugh map? I will draw it next to your table with the groups.' : !has('logic') ? 'K-map drawn. Want the logic circuit for it?' : 'K-map and circuit are on the page.'}</p><div class="row">${acts}</div></div>`;

@@ -35,7 +35,9 @@ eq(){
       const a = +EC.evaluate(S.a), b = +EC.evaluate(S.b), f = N.fn(ex, 'x', EC.M());
       const rs = N.roots(f, a, b, 40000);
       seed = rs.length ? rs[0] : (a + b) / 2;
-      out.innerHTML = rs.length ? `<b>${rs.length} real root(s) between ${C(a)} and ${C(b)}</b>\n` + rs.slice(0, 40).map((r, i) => `x${sub(i + 1)} = ${C(r)}    (f = ${fmt.num(+f(r).toPrecision(3))})`).join('\n') : 'No real roots in this range. Try widening “From” and “To”.';
+      out.innerHTML = rs.length ? `<b>${rs.length} real root(s) between ${C(a)} and ${C(b)}</b>\n` + rs.slice(0, 40).map((r, i) => `x${sub(i + 1)} = ${C(r)}    (f = ${fmt.num(+f(r).toPrecision(3))})`).join('\n') : `<b>No real root between ${C(a)} and ${C(b)}</b>\nThere may be one outside this range.`;
+      out.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:10px"><button class="btn sm" id="swide">Search from ${C(Math.min(a * 10, -100))} to ${C(Math.max(b * 10, 100))}</button></div>${rs.length ? '<span class="mut">Only this range was searched.</span>' : ''}`);
+      $('#swide').addEventListener('click', () => { $('#sa').value = String(Math.min(a * 10, -100)); $('#sb').value = String(Math.max(b * 10, 100)); go(); });
     }catch(e){ out.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   };
   $('#sgo').addEventListener('click', go);
@@ -61,10 +63,11 @@ calc(){
   body.innerHTML = `<div class="sgrid"><div class="card"><h3>Calculus</h3>
   <label class="field">f(x) ${inp('sf', S.f, 'x^2 * sin(x)')}</label>
   <div class="row" style="margin-top:8px"><label class="field" style="flex:1">Point x₀ ${inp('sx0', S.x0)}</label><label class="field" style="flex:1">Integrate from a ${inp('sia', S.ia)}</label><label class="field" style="flex:1">to b ${inp('sib', S.ib)}</label></div>
+  <div class="row" style="margin-top:8px"><label class="field" style="flex:1">Taylor order <select class="inp" id="stn">${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option ${k === (+S.tn || 3) ? 'selected' : ''}>${k}</option>`).join('')}</select></label><label class="field" style="flex:1">Check the series at x ${inp('stx', S.tx ?? '', 'x₀ + 0.5')}</label></div>
   <div class="row" style="margin-top:10px"><button class="btn pri" id="sgo">Compute</button><button class="btn" id="splot">Plot f and f′</button></div></div>
   <div class="card"><h3>Result</h3><div class="res" id="sout">—</div></div></div>`;
   const go = () => {
-    S.f = $('#sf').value; S.x0 = $('#sx0').value; S.ia = $('#sia').value; S.ib = $('#sib').value; save();
+    S.f = $('#sf').value; S.x0 = $('#sx0').value; S.ia = $('#sia').value; S.ib = $('#sib').value; S.tn = +$('#stn').value; S.tx = $('#stx').value; save();
     const o = [];
     try{
       const node = R.parse(EC.prep(S.f)), d1 = R.simplify(R.derivative(node, 'x')), d2 = R.simplify(R.derivative(d1, 'x'));
@@ -74,18 +77,20 @@ calc(){
       o.push(`f(${C(x0)}) = ${C(at(node, x0))}`);
       o.push(`f′(${C(x0)}) = ${C(at(d1, x0))}`);
       o.push(`f″(${C(x0)}) = ${C(at(d2, x0))}`);
-      // Taylor (order 3) around x0
-      let dn = node, terms = [];
-      for (let k = 0; k <= 3; k++){
-        const c = at(dn, x0) / [1, 1, 2, 6][k];
-        if (Math.abs(c) > 1e-12) terms.push(`${C(c)}${k ? (x0 === 0 ? 'x' : `(x − ${C(x0)})`) + (k > 1 ? (k === 2 ? '²' : '³') : '') : ''}`);
-        dn = R.derivative(dn, 'x');
-      }
-      o.push(`Taylor about x₀: ${terms.join(' + ').replace(/\+ −/g, '− ') || '0'} + …`);
+      // Taylor of any order up to 8, with the Lagrange remainder
+      const nT = S.tn, up = k => String(k).replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]), bx = x0 === 0 ? 'x' : `(x ${x0 < 0 ? '+' : '−'} ${C(Math.abs(x0))})`, xT = S.tx.trim() ? +EC.evaluate(S.tx) : x0 + .5;
+      try {
+      let dn = node, fk = 1, sum = 0; const terms = [];
+      for (let k = 0; k <= nT; k++){ const c = at(dn, x0) / fk; if (!isFinite(c)) throw new Error('f or one of its derivatives has no value at x₀, so there is no Taylor series there.'); sum += c * (xT - x0) ** k; if (Math.abs(c) > 1e-12) terms.push(`${k && Math.abs(Math.abs(c) - 1) < 1e-12 ? (c < 0 ? '−' : '') : C(c)}${k ? bx + (k > 1 ? up(k) : '') : ''}`); dn = R.simplify(R.derivative(dn, 'x')); fk *= k + 1; }
+      const ds = dn.toString(), fx = at(node, xT), zero = /^-?0$/.test(ds);
+      o.push(`\n<b>Taylor about x₀ = ${C(x0)}</b>, order ${nT}, ${terms.length} non-zero term${terms.length === 1 ? '' : 's'}:`, `P${sub(nT)}(x) = ${terms.join(' + ').replace(/\+ [−-]/g, '− ') || '0'}`,
+        zero ? 'Remainder: 0, because the series is exact.' : `Remainder R${sub(nT)}(x) = f⁽${up(nT + 1)}⁾(ξ)/${nT + 1}! · ${bx}${up(nT + 1)},  ξ between x₀ and x`, ...(zero || ds.length > 160 ? [] : [`f⁽${up(nT + 1)}⁾(x) = ${esc(ds)}`]),
+        ...(isFinite(fx) ? [`At x = ${C(xT)}: P = ${C(sum)}, f = ${C(fx)}, so R = ${fmt.num(+(fx - sum).toPrecision(3))}`] : []), '');
+      } catch (e){ o.push(`\n<b>Taylor about x₀ = ${C(x0)}</b>: ${esc(e.message)}`, ''); }
       const a = +EC.evaluate(S.ia), b = +EC.evaluate(S.ib), f = N.fn(node, 'x');
       o.push(`∫ from ${C(a)} to ${C(b)} = <b>${C(N.integrate(f, a, b))}</b>`);
       const L = N.limit(f, x0);
-      o.push(`lim x→${C(x0)} : ${Math.abs(L.left - L.right) < 1e-5 * Math.max(1, Math.abs(L.left)) ? C(Math.round(L.left * 1e9) / 1e9) : `does not exist (left ${C(L.left)}, right ${C(L.right)})`}`);
+      o.push(`lim x→${C(x0)} : ${Math.abs(L.left - L.right) < 1e-5 * Math.max(1, Math.abs(L.left)) ? C(isFinite(L.left) ? N.limVal(f, x0, L) : L.left) : `does not exist (left ${C(L.left)}, right ${C(L.right)})`}`);
       $('#sout').innerHTML = o.join('\n');
     }catch(e){ $('#sout').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   };
@@ -132,8 +137,8 @@ mat(){
   box.addEventListener('click', e => { const o = e.target.dataset.op1 || e.target.dataset.op2; if (o) setTimeout(offer, 0, o); });
   box.addEventListener('click', e => {
     const t = e.target;
-    if (t.id === 'madd'){ S.mats.push({n: [...NAMES].find(c => !S.mats.some(m => m.n === c)), v: '[1, 0; 0, 1]'}); S.mats.sort((p, q) => p.n.localeCompare(q.n)); save(); views.mat(); return; }
-    if (t.dataset.del != null){ S.mats.splice(+t.dataset.del, 1); save(); views.mat(); return; }
+    if (t.id === 'madd'){ S.mats.push({n: [...NAMES].find(c => !S.mats.some(m => m.n === c)), v: '[1, 0; 0, 1]'}); S.mats.sort((p, q) => p.n.localeCompare(q.n)); save(); views.mat(); shareBar(); return; }
+    if (t.dataset.del != null){ S.mats.splice(+t.dataset.del, 1); save(); views.mat(); shareBar(); return; }
     if (t.id === 'mgo'){ remember(); try{ const sc = {}; S.mats.forEach(m => { sc[m.n] = parse(m); }); const r = EC.M().evaluate(EC.prep(S.mexpr), sc); show(`${S.mexpr} =`, r); }catch(err){ fail(err); } return; }
     const o1 = t.dataset.op1, o2 = t.dataset.op2;
     if (o1){
@@ -203,6 +208,8 @@ function gauss(A, b){
 EC.gauss = gauss;
 const RESERVED = new Set(['pi','e','i','Infinity','NaN','true','false','E','PI','LN2','LN10','SQRT2','phi','tau']);
 let lastSys = null; // [A | b] of the last linear system
+// copy and print, above every result
+function shareBar(){ const c = $('#sout') && $('#sout').parentElement; if (!c) return; const b = EC.share.bar(c, () => [$('#sout')], () => 'Solve: ' + (($('#seq') || $('#ssys') || $('#sf') || $('#mexpr') || {}).value || '').split('\n').join(' ; ')); b && c.querySelector('h3').after(b); }
 function toLinalg(t, i, v){ const big = Object.values(v).some(M => Array.isArray(M) && (M.length > 6 || M[0].length > (i === 'solve' ? 7 : 6))); if (big) return EC.toast('Worked steps go up to 6 × 6.'); EC.sheets.linalg.solveWith(t, i, v); EC.go('linalg'); }
 function solveSystem(text){
   lastSys = null;
@@ -253,7 +260,7 @@ function solveSystem(text){
 v.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   v.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  views[b.dataset.tab]();
+  views[b.dataset.tab](); shareBar();
 });
-views.eq();
+views.eq(); shareBar();
 })();

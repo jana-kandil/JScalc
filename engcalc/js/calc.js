@@ -4,6 +4,7 @@
 const {$, esc, fmt} = EC;
 const v = $('#v-calc');
 v.innerHTML = `<div id="hist" class="scroll"></div>
+<details id="cvars"><summary>Variables and functions <span id="cvn"></span></summary><div id="cvl"></div></details>
 <div class="preview" id="cprev"></div>
 <div class="cin"><input id="cinp" class="inp" data-calc inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type any expression…" aria-label="Expression"><button class="btn pri" id="cgo" aria-label="Evaluate">=</button></div>
 <div class="kb" id="ckb"></div>`;
@@ -24,6 +25,28 @@ function extras(r){
   }
   return x;
 }
+// ---------- what went wrong, in plain words ----------
+const DIM = {MASS: 'mass', LENGTH: 'length', TIME: 'time', CURRENT: 'current', TEMPERATURE: 'temperature', VOLTAGE: 'voltage', ELECTRIC_RESISTANCE: 'resistance', ELECTRIC_CAPACITANCE: 'capacitance', ELECTRIC_INDUCTANCE: 'inductance', ELECTRIC_CHARGE: 'charge', POWER: 'power', ENERGY: 'energy', FORCE: 'force', PRESSURE: 'pressure', FREQUENCY: 'frequency', SURFACE: 'area', VOLUME: 'volume', ANGLE: 'angle'};
+const kind = s => { try { const u = EC.R.unit(s.trim().replace(/^[-\d.e+]*\s*/, '1 ')); const b = u.units.length === 1 && u.units[0].power === 1 && u.units[0].unit.base; return b && DIM[b.key] || null; } catch (e){ return null; } };
+function plain(e){
+  const m = e.message; let k;
+  if ((k = /^Units do not match \('(.+)' != '(.+)'\)/.exec(m))){ const a = kind(k[1]), b = kind(k[2]); return `Units do not match: ${k[2]}${b ? ` is a ${b}` : ''}, and it cannot be written in ${k[1]}${a ? `, a unit of ${a}` : ''}.`; }
+  if (/^Units do not match/.test(m)) return 'Units do not match: only quantities of the same kind can be added, subtracted or compared (length with length, volts with volts).';
+  if (/argument in function (add|subtract|compare|larger|smaller|equal)\w* .*(Unit.*number|number.*Unit)/i.test(m)) return 'One part has a unit and the other is a plain number. Give both a unit, for example 5 m + 2 m.';
+  if (/Unit in function \w+ is no angle/.test(m)) return 'Trigonometric functions need an angle or a plain number, not a length or another unit.';
+  if (/^Unexpected end of expression/.test(m)) return 'The expression is not finished. A number or a closing bracket is missing at the end.';
+  if (/^Value expected/.test(m)) return 'Two operators follow each other, or a number is missing between them.';
+  if (/^Parenthesis \) expected/.test(m)) return 'A closing bracket ) is missing.';
+  if ((k = /^Undefined (symbol|function) (\w+)/.exec(m))) return `“${k[2]}” is not defined. ${k[1] === 'function' ? `Define it first, for example ${k[2]}(x) = x^2.` : `Give it a value first (${k[2]} = 5), or check the spelling of the unit.`}`;
+  if ((k = /^Dimension mismatch.*columns \((\d+)\).*\((\d+)\)/.exec(m))) return `These matrices cannot be multiplied: the first has ${k[1]} columns and the second has ${k[2]} rows. The two must be equal.`;
+  if (/determinant is zero/.test(m)) return 'This matrix has no inverse, because its determinant is zero.';
+  return m.replace(/\(char \d+\)/, ''); }
+// ---------- variables the person defined, and the functions this calculator adds ----------
+const FN = [['par(a, b)', 'two resistors in parallel'], ['db(x)', 'ratio in decibels, 20·log₁₀ x'], ['deriv(f, x)', 'derivative'], ['integ(f, x, a, b)', 'definite integral'], ['solve(f = 0, x)', 'roots of an equation'], ['lim(f, x, a)', 'limit']];
+function vars(){ const L = [...EC.scope].filter(([k]) => /^\w+$/.test(k)); $('#cvn').textContent = L.length ? `(${L.length})` : '';
+  $('#cvl').innerHTML = `${L.length ? L.map(([k, x]) => `<span class="cvr"><button class="btn sm" data-ins="${esc(k)}${typeof x === 'function' ? '(' : ''}" title="Insert ${esc(k)}">${esc(typeof x === 'function' ? (x.syntax || k) : `${k} = ${String(fmt.any(x)).slice(0, 40)}`)}</button><button class="nb nx" data-vd="${esc(k)}" aria-label="Remove ${esc(k)}">✕</button></span>`).join('') : '<p class="hint">Type <b>R = 4.7</b> or <b>f(x) = x^2</b> to keep a value or a function here.</p>'}<div class="cvf">${FN.map(([f, t]) => `<button class="btn sm" data-ins="${esc(f.replace(/\(.*/, '('))}"><b>${esc(f)}</b> ${esc(t)}</button>`).join('')}</div>`; }
+$('#cvars').addEventListener('click', e => { const a = e.target.closest('[data-ins]'), d = e.target.closest('[data-vd]'); if (a){ const s = inp.selectionStart ?? inp.value.length; inp.value = inp.value.slice(0, s) + a.dataset.ins + inp.value.slice(s); inp.focus(); inp.setSelectionRange(s + a.dataset.ins.length, s + a.dataset.ins.length); inp.dispatchEvent(new Event('input')); } else if (d){ const k = d.dataset.vd, old = EC.scope.get(k); EC.scope.delete(k); vars(); EC.toast(k + ' removed', 'Undo', () => { EC.scope.set(k, old); vars(); }); } });
+$('#cvars').addEventListener('toggle', vars);
 function render(){
   if (!H.length){
     hist.innerHTML = `<div class="empty">${EX.map(e => `<code data-ex="${esc(e)}" role="button" tabindex="0">${esc(e)}</code>`).join('')}</div>`;
@@ -45,7 +68,7 @@ function run(){
       if (ex && ex.includes('/')){ item.v = fmt.num(r); item.a = ex; item.x = [['≈', fmt.num(r)]].concat(item.x.filter(([k, val]) => val !== ex && !(k === '' && val.includes('/')))); }
     }
   }catch(e){
-    item = {q, err: e.message.replace(/\(char \d+\)/, '')};
+    item = {q, err: plain(e)};
     // an equation in one unknown typed straight in ("2x + 1 = 7"): solve it instead of failing
     const m = /Undefined symbol ([a-z])\b/.exec(e.message);
     if (m && /[^=<>!]=[^=]/.test(q) && EC.reco){ // exact answers from nerdamer (any single unknown)
@@ -56,7 +79,7 @@ function run(){
     }
   }
   H.push(item); if (H.length > 120) H = H.slice(-120);
-  EC.store.set('hist', H); render();
+  EC.store.set('hist', H); render(); vars();
   inp.value = ''; prev.textContent = '';
 }
 let pt;
@@ -83,5 +106,5 @@ EC.calc = {
   insert(t){ inp.value += t; inp.dispatchEvent(new Event('input')); },
   clear(){ H = []; EC.store.set('hist', H); render(); }
 };
-render();
+render(); vars();
 })();
