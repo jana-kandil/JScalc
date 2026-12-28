@@ -48,15 +48,19 @@ function plain(e){
 // ---------- variables the person defined, and the functions this calculator adds ----------
 const FN = [['par(a, b)', 'two resistors in parallel'], ['db(x)', 'ratio in decibels, 20·log₁₀ x'], ['deriv(f, x)', 'derivative'], ['integ(f, x)', 'antiderivative; with a and b, the definite integral'], ['riemann(f, x, a, b, n)', 'Riemann sum: add left, right or midpoint'], ['trapz(f, x, a, b, n)', 'trapezoid rule'], ['simpson(f, x, a, b, n)', 'Simpson’s rule'], ['solve(f = 0, x)', 'roots of an equation'], ['lim(f, x, a)', 'limit']];
 function vars(){ const L = [...EC.scope].filter(([k]) => /^\w+$/.test(k)); $('#cvn').textContent = L.length ? `(${L.length})` : '';
-  $('#cvl').innerHTML = `${L.length ? L.map(([k, x]) => `<span class="cvr"><button class="btn sm" data-ins="${esc(k)}${typeof x === 'function' ? '(' : ''}" title="Insert ${esc(k)}">${esc(typeof x === 'function' ? (x.syntax || k) : `${k} = ${String(fmt.any(x)).slice(0, 40)}`)}</button><button class="nb nx" data-vd="${esc(k)}" aria-label="Remove ${esc(k)}">✕</button></span>`).join('') : '<p class="hint">Type <b>R = 4.7</b> or <b>f(x) = x^2</b> to keep a value or a function here.</p>'}<div class="cvf">${FN.map(([f, t]) => `<button class="btn sm" data-ins="${esc(f.replace(/\(.*/, '('))}"><b>${esc(f)}</b> ${esc(t)}</button>`).join('')}</div>`; }
-$('#cvars').addEventListener('click', e => { const a = e.target.closest('[data-ins]'), d = e.target.closest('[data-vd]'); if (a){ const s = inp.selectionStart ?? inp.value.length; inp.value = inp.value.slice(0, s) + a.dataset.ins + inp.value.slice(s); inp.focus(); inp.setSelectionRange(s + a.dataset.ins.length, s + a.dataset.ins.length); inp.dispatchEvent(new Event('input')); } else if (d){ const k = d.dataset.vd, old = EC.scope.get(k); EC.scope.delete(k); vars(); EC.toast(k + ' removed', 'Undo', () => { EC.scope.set(k, old); vars(); }); } });
+  $('#cvl').innerHTML = `${L.length ? L.map(([k, x]) => `<span class="cvr"><button class="btn sm" data-ins="${esc(k)}${typeof x === 'function' ? '(' : ''}" title="Insert ${esc(k)}">${esc(typeof x === 'function' ? (x.syntax || k) : `${k} = ${String(fmt.any(x)).slice(0, 40)}`)}</button><button class="nb nx" data-vd="${esc(k)}" aria-label="Remove ${esc(k)}">✕</button></span>`).join('') : '<p class="hint">Type <b>R = 4.7</b> or <b>f(x) = x^2</b> to keep a value or a function here.</p>'}<div class="cvf">${FN.map(([f, t]) => `<button class="btn sm" data-ins="${esc(f.replace(/\(.*/, '('))}"><b>${esc(f)}</b> ${esc(t)}</button>`).join('')}</div>
+<div class="cvf">${LINKS.map(([t, app, tab]) => `<button class="btn sm" data-go="${app}"${tab ? ` data-tab="${esc(tab)}"` : ''}>${esc(t)} →</button>`).join('')}</div>`; }
+// the screens where each kind of working is printed, so nothing has to be hunted for
+const LINKS = [['Integral and sum steps', 'solve', '#v-solve .tabs [data-tab=calc]'], ['Matrices, Gauss–Jordan, Cramer, vectors', 'linalg', '#latabs [data-t=sys]'], ['Materials', 'materials', ''], ['AC and impedance', 'ecalc', '#ectabs [data-t=ac]']];
+const goTab = el => { const app = el.dataset.go; EC.go(app); const sel = el.dataset.tab; if (sel){ const b = document.querySelector(sel); if (b) b.click(); } EC.kb.hide(); };
+$('#cvars').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g){ goTab(g); return; } const a = e.target.closest('[data-ins]'), d = e.target.closest('[data-vd]'); if (a){ const s = inp.selectionStart ?? inp.value.length; inp.value = inp.value.slice(0, s) + a.dataset.ins + inp.value.slice(s); inp.focus(); inp.setSelectionRange(s + a.dataset.ins.length, s + a.dataset.ins.length); inp.dispatchEvent(new Event('input')); } else if (d){ const k = d.dataset.vd, old = EC.scope.get(k); EC.scope.delete(k); vars(); EC.toast(k + ' removed', 'Undo', () => { EC.scope.set(k, old); vars(); }); } });
 $('#cvars').addEventListener('toggle', vars);
 function render(){
   if (!H.length){
     hist.innerHTML = `<div class="empty">${EX.map(e => `<code data-ex="${esc(e)}" role="button" tabindex="0">${esc(e)}</code>`).join('')}</div>`;
     return;
   }
-  hist.innerHTML = H.map((h, i) => `<div class="h ${h.err ? 'e' : ''}"><div class="q" data-q="${i}" role="button" tabindex="0" title="Edit this again">${esc(h.q)}</div><div class="a" data-a="${i}" role="button" tabindex="0" title="Insert this answer">${h.err ? esc(h.err) : (/^[a-z] = |^no real/.test(h.a) ? '' : '= ') + esc(h.a)}</div>${h.x && h.x.length ? `<div class="x">${h.x.map(([k, val]) => `<span>${k ? esc(k) + ' ' : '= '}<b>${esc(val)}</b></span>`).join('')}</div>` : ''}</div>`).join('');
+  hist.innerHTML = H.map((h, i) => `<div class="h ${h.err ? 'e' : ''}"><div class="q" data-q="${i}" role="button" tabindex="0" title="Edit this again">${esc(h.q)}</div><div class="a" data-a="${i}" role="button" tabindex="0" title="Insert this answer">${h.err ? esc(h.err) : (/^[a-z] = |^no real/.test(h.a) ? '' : '= ') + esc(h.a)}</div>${h.x && h.x.length ? `<div class="x">${h.x.map(([k, val]) => k && k.go ? `<button class="btn sm" data-go="${k.go}" data-tab="${esc(k.tab || '')}" title="Open where this working is printed">${esc(k.label)} →</button>` : `<span>${k ? esc(k) + ' ' : '= '}<b>${esc(val)}</b></span>`).join('')}</div>` : ''}</div>`).join('');
   hist.scrollTop = hist.scrollHeight;
 }
 function run(){
@@ -78,7 +82,7 @@ function run(){
         [/^Divide first/, 'polynomial division'], [/^Exponential rule/, 'exponential'], [/^Logarithm rule/, 'logarithm'], [/^Square root rule/, 'square root'],
         [/^Split into terms/, 'term by term'], [/^Multiply out/, 'expand the brackets'], [/^Solve for I/, 'solve for I'], [/^The same integral/, 'the integral returns']];
       const rules = g.steps.map(t => t[0]).filter(t => !/^(The integral|Answer|Check)/.test(t)).map(t => (SHORT.find(([re]) => re.test(t)) || [, t])[1]).filter((t, i, A) => t !== A[i - 1]);
-      item.x = (item.x || []).concat([['by', rules.join(' → ') || 'standard form'], ['check', 'd/dx = ' + g.integrand + ' ✓']]);
+      item.x = (item.x || []).concat([['by', rules.join(' → ') || 'standard form'], ['check', 'd/dx = ' + g.integrand + ' ✓'], [{go: 'solve', tab: '#v-solve .tabs [data-tab=calc]', label: 'the steps'}, '']]);
     }
     if (typeof r === 'number' && isFinite(r)){
       const ex = fmt.sym(r) || fmt.frac(r);
@@ -112,6 +116,7 @@ inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(
 inp.addEventListener('kbenter', run);
 $('#cgo').addEventListener('click', run);
 hist.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g){ goTab(g); return; }
   const ex = e.target.closest('[data-ex]'), q = e.target.closest('[data-q]'), a = e.target.closest('[data-a]');
   if (ex){ inp.value = ex.dataset.ex; inp.dispatchEvent(new Event('input')); inp.focus(); }
   else if (q){ inp.value = H[+q.dataset.q].q; inp.dispatchEvent(new Event('input')); inp.focus(); }

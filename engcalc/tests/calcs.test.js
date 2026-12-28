@@ -53,4 +53,17 @@ a = run('md.xkey', {d: 40, T: 400000, l: 60}); near(a.tau, 27.78, 'key τ'); nea
 a = run('md.xfat', {mx: 200, mn: 40, Su: 800, Sy: 640, Se: 200}); near(a.sod, 1 / (80 / 200 + 120 / 640), 'Soderberg'); near(a.goo, 1 / (80 / 200 + 120 / 800), 'Goodman'); near(a.ger * 80 / 200 + (a.ger * 120 / 800) ** 2, 1, 'Gerber on its curve'); ok(a.sod < a.goo && a.goo < a.ger, 'order of the lines');
 a = run('md.xsep', {Pi: 20000, Cb: 1, Cj: 3, P: 20000}); near(a.Ps, 80000 / 3, 'separation'); near(a.Fb - a.Fj, 20000, 'bolt − clamp = P'); a = run('md.xbolt', {size: 'M12', F: 30000, grade: '8.8'}); near(a.s, 355.9, 'bolt σ'); a = run('md.xinc', {W: 80, theta: 12, mu: .4}); near(a.up - a.N * .4, 80 * Math.sin(12 * Math.PI / 180), 'incline'); a = run('md.xrz', {h: [1, -1, 1, -1]}); near(a.Ra, 1, 'Ra'); near(a.Rq, 1, 'Rq');
 { const M = require('../js/mechcalc.js'); near(M.circularWeld({d: 50, s: 10, T: 1e6, Mb: 1e6}).ans.res, Math.hypot(M.circularWeld({d: 50, s: 10, T: 1e6}).ans.tau, M.circularWeld({d: 50, s: 10, Mb: 1e6}).ans.sb), 'weld resultant'); }
+// Δ–Y with impedances: a balanced mesh divides by three, and both directions describe the same two-terminal network
+{ const E = require('../js/calc-electric.js'), dy = E.P.ac.items.find(i => i.id === 'dyz');
+  ok(!!dy, 'the AC panel has the impedance Δ–Y item');
+  a = dy.run({dir: 'Δ → Y', rab: 30, xab: 40, rbc: 30, xbc: 40, rca: 30, xca: 40});
+  near(a.ans.z1r, 10, 'balanced Δ 30 + j40 gives Z_Y real part 10'); near(a.ans.z1x, 40 / 3, 'and imaginary part 40/3'); ok(a.ans.same === 'yes', 'balanced check agrees');
+  const r1 = dy.run({dir: 'Y → Δ', rab: 10, xab: 20, rbc: 20, xbc: -10, rca: 30, xca: 5});
+  ok(r1.ans.same === 'yes', 'Y → Δ agrees at the terminals');
+  const back = dy.run({dir: 'Δ → Y', rab: r1.ans.z1r, xab: r1.ans.z1x, rbc: r1.ans.z2r, xbc: r1.ans.z2x, rca: r1.ans.z3r, xca: r1.ans.z3x});
+  ok(back.ans.same === 'yes', 'converting back agrees again'); near(back.ans.z1r, 10, 'round trip returns Z₁ real part'); near(back.ans.z1x, 20, 'round trip returns Z₁ reactance');
+  const throws = v => { try { dy.run(v); ok(false, 'should be refused'); } catch (e){ ok(e.message.length > 10 && !/undefined|Cannot read/.test(e.message), 'refused: ' + e.message); } };
+  throws({dir: 'Δ → Y', rab: 1, xab: 1});
+  throws({dir: 'Y → Δ', rab: 0, xab: 0, rbc: 1, xbc: 1, rca: 1, xca: 1});
+}
 console.log(`calcs: ${n - bad}/${n} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

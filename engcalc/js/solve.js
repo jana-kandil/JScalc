@@ -53,7 +53,9 @@ sys(){
   <label class="field">One equation per line<textarea class="inp" id="ssys" data-mk rows="5" spellcheck="false" style="resize:vertical">${esc(S.sys)}</textarea></label>
   <div class="row" style="margin-top:10px"><button class="btn pri" id="sgo">Solve</button><button class="btn" id="snl">Nonlinear example</button><button class="btn" id="skvl">Circuit example (KVL)</button></div></div>
   <div class="card"><h3>Result</h3><div class="res" id="sout">—</div></div></div>`;
-  const go = () => { S.sys = $('#ssys').value; save(); $('#sout').innerHTML = solveSystem(S.sys); if (lastSys){ const L = lastSys, b = document.createElement('button'); b.className = 'btn sm'; b.id = 'ssteps'; b.style.cssText = 'display:block;margin-top:10px'; b.textContent = 'Show the elimination steps'; b.addEventListener('click', () => toLinalg('sys', 'solve', {how: 'Gauss–Jordan', A: L})); $('#sout').append(b); } };
+  const go = () => { S.sys = $('#ssys').value; save(); $('#sout').innerHTML = solveSystem(S.sys); if (lastSys){ const L = lastSys, b = document.createElement('button'); b.className = 'btn sm'; b.id = 'ssteps'; b.style.cssText = 'display:block;margin-top:10px'; b.textContent = 'Show the elimination steps'; b.addEventListener('click', () => toLinalg('sys', 'solve', {how: 'Gauss–Jordan', A: L})); $('#sout').append(b);
+    const c = document.createElement('button'); c.className = 'btn sm'; c.style.cssText = 'display:block;margin-top:6px'; c.textContent = 'Solve it by Cramer’s rule';
+    c.addEventListener('click', () => toLinalg('sys', 'solve', {how: 'Cramer', A: L})); $('#sout').append(c); } };
   $('#sgo').addEventListener('click', go);
   $('#snl').addEventListener('click', () => { $('#ssys').value = 'x^2 + y^2 = 25\nx - y = 1'; go(); });
   $('#skvl').addEventListener('click', () => { $('#ssys').value = '12 = 1000*I1 + 2200*(I1 - I2)\n0 = 2200*(I2 - I1) + 3300*I2 + 4700*I2'; go(); });
@@ -168,7 +170,8 @@ mat(){
   const cells = n => { const m = S.mats.find(q => q.n === n), r = EC.sheet.rows(m.v); try { if (r){ r.forEach(q => q.forEach(EC.linalg.entry)); return r; } } catch (e){} return get(n).toArray().map(q => (Array.isArray(q) ? q : [q]).map(Number)); };
   const STEPS = {det: () => ['sys', 'det', {how: 'row reduction', A: cells(S.mu)}], inv: () => ['sys', 'inv', {how: 'elimination (A | I)', A: cells(S.mu)}], rank: () => ['sp', 'nul', {A: cells(S.mu)}], rref: () => ['sp', 'nul', {A: cells(S.mu)}], eig: () => ['eig', 'eig', {A: cells(S.mu)}],
     mul: () => ['mat', 'ops', {A: cells(S.mx), B: cells(S.my)}], add: () => STEPS.mul(), sub: () => STEPS.mul(), solve: () => { const b = cells(S.my).flat(); return ['sys', 'solve', {how: 'Gauss–Jordan', A: cells(S.mx).map((q, i) => q.concat(b[i] ?? 0))}]; }};
-  const offer = o => { if (!STEPS[o] || out.querySelector('.err')) return; const b = document.createElement('button'); b.className = 'btn sm'; b.id = 'msteps'; b.style.cssText = 'display:block;margin-top:10px'; b.textContent = 'Show the steps'; b.addEventListener('click', () => { const v = STEPS[o](); toLinalg(...v); }); out.append(b); };
+  const offer = o => { if (!STEPS[o] || out.querySelector('.err')) return; const b = document.createElement('button'); b.className = 'btn sm'; b.id = 'msteps'; b.style.cssText = 'display:block;margin-top:10px'; b.textContent = 'Show the steps'; b.addEventListener('click', () => { const v = STEPS[o](); toLinalg(...v); }); out.append(b);
+    if (o === 'solve'){ const c = document.createElement('button'); c.className = 'btn sm'; c.style.cssText = 'display:block;margin-top:6px'; c.textContent = 'Solve it by Cramer’s rule'; c.addEventListener('click', () => { const v = STEPS.solve(); toLinalg('sys', 'solve', {how: 'Cramer', A: v[2].A}); }); out.append(c); } };
   const box = body.firstElementChild, out = $('#sout'), get = n => parse(S.mats.find(m => m.n === n));
   const show = (title, r) => { out.innerHTML = `<b>${esc(title)}</b>\n` + (typeof r === 'string' && r.startsWith('<') ? r : mtx(r)); };
   const fail = err => { out.innerHTML = `<span class="err">${esc(err.message || String(err))}</span>`; };

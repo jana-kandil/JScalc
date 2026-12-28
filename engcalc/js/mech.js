@@ -146,6 +146,13 @@ function placing(api, host){
 EC.mech = EC.sheets.mech = EC.sheet({app: 'mech', pre: 'm', P, title: 'Machine Design', exName: 'Lecture example', engine: M, draw, expr: '500*9.81', hint: 'Units: N, mm, MPa (N/mm²), N·mm.', after: placing});
 EC.sheets.materials = EC.sheet({app: 'materials', pre: 'mt', P: EC.materials.P, title: 'Materials', hint: 'Units: N, mm, MPa (N/mm²), GPa.'});
 EC.sheets.mecha = EC.sheet({app: 'mecha', pre: 'mk', P: EC.mecha.P, title: 'Mechatronics'});
-EC.sheets.ecalc = EC.sheet({app: 'ecalc', pre: 'ec', P: EC.electric.P, title: 'Electrical calculators'});
+EC.sheets.ecalc = EC.sheet({app: 'ecalc', pre: 'ec', P: EC.electric.P, title: 'Electrical calculators', after: () => {
+  // the drawing solver's own AC tab, one step away from the formulas here
+  const bar = document.querySelector('#ecbar .shbar'); if (!bar) return;
+  const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = 'AC in the circuit solver →';
+  b.title = 'Phasors, AC nodal and mesh, AC power and frequency response: the drawing solver';
+  b.addEventListener('click', () => { EC.go('elec'); const t = document.querySelector('#etabs button[data-m=ac]'); if (t) t.click(); });
+  bar.append(b);
+}});
 EC.sheets.linalg = EC.sheet({app: 'linalg', pre: 'la', P: EC.linalg.P, title: 'Linear algebra', note: 'Grids go up to 6 × 6. Cells accept <span class="mono">1/2</span>, <span class="mono">0.25</span> or <span class="mono">sqrt(2)</span>; an empty cell is 0. Move with the arrow keys, or paste a whole matrix from a spreadsheet. Rational entries are kept as exact fractions.'});
 })();

@@ -39,6 +39,39 @@ const P = {
   {id: 'mut', name: 'Mutual inductance', fields: [['L1', 'L₁', 'H', 'e'], ['L2', 'L₂', 'H', 'e'], ['k', 'Coupling k', ''], ['M', 'or M', 'H', 'e'], ['La', 'or series aiding', 'H', 'e'], ['Lo', 'and series opposing', 'H', 'e'], ['di', 'di₁/dt (optional)', 'A/s', 'e']], sum: [['M', 'M', 'H', 'e'], ['k', 'k', ''], ['aid', 'Aiding', 'H', 'e'], ['opp', 'Opposing', 'H', 'e'], ['v2', 'v₂', 'V', 'e']], run: mutual, ex: [['4 H, 9 H, k 0.5', {L1: 4, L2: 9, k: 0.5, di: 10}]]},
   {id: 'tr', name: 'Ideal transformer', fields: [['V1', 'V₁', 'V', 'e'], ['N1', 'N₁', ''], ['N2', 'N₂', ''], ['ZL', 'Load resistance (optional)', 'Ω', 'e'], ['Rs', 'Source resistance, to match (optional)', 'Ω', 'e']], sum: [['V2', 'V₂', 'V', 'e'], ['I2', 'I₂', 'A', 'e'], ['I1', 'I₁', 'A', 'e'], ['Zr', 'Load seen', 'Ω', 'e'], ['a', 'Ratio a', '']], run: xfmr, ex: [['230 V, 1000 : 100, 8 Ω', {V1: 230, N1: 1000, N2: 100, ZL: 8}]]}]}
 };
+/* Δ–Y with impedances: the same conversion as the resistive one, in complex arithmetic, for AC bridges.
+   Every branch is entered as R and X, so Practice can vary the numbers like it does for the other items. */
+const dyZ = v => {
+  const Z = (r, x, n) => { if (!has(r) && !has(x)) fail(`Enter the resistance or the reactance of ${n}.`); return [r || 0, x || 0]; };
+  const A = Z(v.rab, v.xab, 'Z_ab'), Bz = Z(v.rbc, v.xbc, 'Z_bc'), Cz = Z(v.rca, v.xca, 'Z_ca'), y = v.dir === 'Y → Δ';
+  const show = z => `${f(z[0])} ${z[1] < 0 ? '−' : '+'} j${f(Math.abs(z[1]))} Ω`;
+  let o, S;
+  if (!y){
+    const s3 = cx.add(cx.add(A, Bz), Cz);
+    if (cx.abs(s3) < 1e-12) fail('The three impedances add to zero, so the Δ–Y conversion has no finite answer.');
+    o = {z1: cx.div(cx.mul(A, Cz), s3), z2: cx.div(cx.mul(A, Bz), s3), z3: cx.div(cx.mul(Bz, Cz), s3)};
+    S = [step('Δ to Y: the inputs are Z_ab, Z_bc, Z_ca', `Z_ab + Z_bc + Z_ca = <b>${show(s3)}</b>`, 'each star branch is the product of the two Δ branches that meet at its corner, over that sum'),
+      step('The three star impedances', `Z₁ = Z_ab·Z_ca / sum = <b>${show(o.z1)}</b> (corner a)`, `Z₂ = Z_ab·Z_bc / sum = <b>${show(o.z2)}</b> (corner b)`, `Z₃ = Z_bc·Z_ca / sum = <b>${show(o.z3)}</b> (corner c)`)];
+  } else {
+    [A, Bz, Cz].forEach((z, k) => { if (cx.abs(z) < 1e-12) fail(`Star branch ${k + 1} is zero, so it has no finite Δ equivalent.`); });
+    const p3 = cx.add(cx.add(cx.mul(A, Bz), cx.mul(Bz, Cz)), cx.mul(Cz, A));
+    o = {z1: cx.div(p3, Cz), z2: cx.div(p3, A), z3: cx.div(p3, Bz)};
+    S = [step('Y to Δ: the inputs are Z₁, Z₂, Z₃ at corners a, b, c', `Z₁Z₂ + Z₂Z₃ + Z₃Z₁ = <b>${show(p3)}</b>`, 'each Δ branch is that sum over the star branch at the opposite corner'),
+      step('The three mesh impedances', `Z_ab = P/Z₃ = <b>${show(o.z1)}</b>`, `Z_bc = P/Z₁ = <b>${show(o.z2)}</b>`, `Z_ca = P/Z₂ = <b>${show(o.z3)}</b>`)];
+  }
+  const zbc = y ? cx.div(cx.mul(o.z1, cx.add(o.z2, o.z3)), cx.add(cx.add(o.z1, o.z2), o.z3)) : cx.div(cx.mul(Bz, cx.add(A, Cz)), cx.add(cx.add(A, Bz), Cz));
+  const zy = y ? cx.add(A, Bz) : cx.add(o.z2, o.z3);
+  const near = (p0, q0) => Math.abs(p0[0] - q0[0]) < 1e-9 * Math.max(1, Math.abs(q0[0])) && Math.abs(p0[1] - q0[1]) < 1e-9 * Math.max(1, Math.abs(q0[1]));
+  const same = near(zbc, zy);
+  S.push(step('Check between two terminals', `from the ${y ? 'Δ' : 'Y'} side, Z_bc = ${show(zbc)}`, `from the ${y ? 'Y' : 'Δ'} side, Z_bc = ${show(zy)}`, same ? 'the two networks are the same at their terminals ✓' : 'the two do not match, so check the inputs'));
+  return {ans: {z1r: o.z1[0], z1x: o.z1[1], z2r: o.z2[0], z2x: o.z2[1], z3r: o.z3[0], z3x: o.z3[1], same: same ? 'yes' : `no (${show(zbc)} against ${show(zy)})`}, steps: S};
+};
+P.ac.items.push({id: 'dyz', name: 'Δ–Y with impedances', fields: [['dir', 'Direction', '', 's:Δ → Y|Y → Δ'], ['rab', 'R_ab or R₁', 'Ω', 'e'], ['xab', 'X_ab or X₁', 'Ω', 'e'], ['rbc', 'R_bc or R₂', 'Ω', 'e'], ['xbc', 'X_bc or X₂', 'Ω', 'e'], ['rca', 'R_ca or R₃', 'Ω', 'e'], ['xca', 'X_ca or X₃', 'Ω', 'e']],
+  sum: [['z1r', 'Z₁: R', 'Ω', 'e'], ['z1x', 'Z₁: X', 'Ω', 'e'], ['z2r', 'Z₂: R', 'Ω', 'e'], ['z2x', 'Z₂: X', 'Ω', 'e'], ['z3r', 'Z₃: R', 'Ω', 'e'], ['z3x', 'Z₃: X', 'Ω', 'e']],
+  ask: ['z1r', 'Z₁: R', 'Ω', 'e'],
+  ex: [['Δ → Y, 30 + j40 each', {dir: 'Δ → Y', rab: 30, xab: 40, rbc: 30, xbc: 40, rca: 30, xca: 40}], ['Y → Δ, 10 + j20, 20 − j10, 30 + j5', {dir: 'Y → Δ', rab: 10, xab: 20, rbc: 20, xbc: -10, rca: 30, xca: 5}]],
+  run: dyZ});
+
 const api = {P};
 if (NODE) module.exports = api; else root.EC.electric = api;
 })(typeof window !== 'undefined' ? window : globalThis);
