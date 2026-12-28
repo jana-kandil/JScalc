@@ -104,6 +104,33 @@ function table(){
 
 /* ---- units ---- */
 const UNITS = {'Length': ['m','cm','mm','km','inch','ft','yard','mile','um','nm'], 'Area': ['m^2','cm^2','mm^2','ft^2','inch^2','hectare','acre'], 'Volume': ['m^3','liter','ml','cm^3','gallon','ft^3'], 'Mass': ['kg','g','mg','tonne','lb','oz'], 'Force': ['N','kN','lbf','kgf'], 'Pressure': ['Pa','kPa','MPa','bar','atm','psi','mmHg'], 'Energy': ['J','kJ','Wh','kWh','cal','kcal','eV','BTU'], 'Power': ['W','kW','MW','hp','BTU/h'], 'Temperature': ['degC','degF','K'], 'Speed': ['m/s','km/h','mph','knot'], 'Voltage': ['V','mV','uV','kV','MV'], 'Current': ['A','mA','uA','nA','kA'], 'Resistance': ['ohm','mohm','kohm','Mohm'], 'Conductance': ['S','mS','uS'], 'Capacitance': ['F','mF','uF','nF','pF'], 'Inductance': ['H','mH','uH','nH'], 'Charge': ['C','mC','uC','nC','mAh','Ah'], 'Frequency': ['Hz','kHz','MHz','GHz'], 'Angle': ['rad','deg','grad','rotation'], 'Time': ['s','ms','us','min','hour','day']};
+// How big each unit is against the base unit of its category (m, m², m³, kg, N, Pa, J, W, m/s, …).
+// The conversion is done with this table and not with mathjs: mathjs has no cal, kcal, mph, knot, mAh, Ah or rotation.
+const UF = {
+  'Length': {'m': 1, 'cm': .01, 'mm': .001, 'km': 1000, 'inch': .0254, 'ft': .3048, 'yard': .9144, 'mile': 1609.344, 'um': 1e-6, 'nm': 1e-9},
+  'Area': {'m^2': 1, 'cm^2': 1e-4, 'mm^2': 1e-6, 'ft^2': .09290304, 'inch^2': .00064516, 'hectare': 1e4, 'acre': 4046.8564224},
+  'Volume': {'m^3': 1, 'liter': .001, 'ml': 1e-6, 'cm^3': 1e-6, 'gallon': .003785411784, 'ft^3': .028316846592},
+  'Mass': {'kg': 1, 'g': .001, 'mg': 1e-6, 'tonne': 1000, 'lb': .45359237, 'oz': .028349523125},
+  'Force': {'N': 1, 'kN': 1000, 'lbf': 4.4482216152605, 'kgf': 9.80665},
+  'Pressure': {'Pa': 1, 'kPa': 1e3, 'MPa': 1e6, 'bar': 1e5, 'atm': 101325, 'psi': 6894.757293168361, 'mmHg': 133.322387415},
+  'Energy': {'J': 1, 'kJ': 1000, 'Wh': 3600, 'kWh': 3.6e6, 'cal': 4.184, 'kcal': 4184, 'eV': 1.602176634e-19, 'BTU': 1055.05585262},
+  'Power': {'W': 1, 'kW': 1000, 'MW': 1e6, 'hp': 745.6998715822702, 'BTU/h': .2930710701722222},
+  'Speed': {'m/s': 1, 'km/h': 1 / 3.6, 'mph': .44704, 'knot': 1852 / 3600},
+  'Voltage': {'V': 1, 'mV': 1e-3, 'uV': 1e-6, 'kV': 1e3, 'MV': 1e6},
+  'Current': {'A': 1, 'mA': 1e-3, 'uA': 1e-6, 'nA': 1e-9, 'kA': 1e3},
+  'Resistance': {'ohm': 1, 'mohm': 1e-3, 'kohm': 1e3, 'Mohm': 1e6},
+  'Conductance': {'S': 1, 'mS': 1e-3, 'uS': 1e-6},
+  'Capacitance': {'F': 1, 'mF': 1e-3, 'uF': 1e-6, 'nF': 1e-9, 'pF': 1e-12},
+  'Inductance': {'H': 1, 'mH': 1e-3, 'uH': 1e-6, 'nH': 1e-9},
+  'Charge': {'C': 1, 'mC': 1e-3, 'uC': 1e-6, 'nC': 1e-9, 'mAh': 3.6, 'Ah': 3600},
+  'Frequency': {'Hz': 1, 'kHz': 1e3, 'MHz': 1e6, 'GHz': 1e9},
+  'Angle': {'rad': 1, 'deg': Math.PI / 180, 'grad': Math.PI / 200, 'rotation': 2 * Math.PI},
+  'Time': {'s': 1, 'ms': 1e-3, 'us': 1e-6, 'min': 60, 'hour': 3600, 'day': 86400}
+};
+// temperature is the one category with an offset, so it goes through kelvin
+const TOK = {'degC': x => x + 273.15, 'degF': x => (x - 32) * 5 / 9 + 273.15, 'K': x => x};
+const FROMK = {'degC': k => k - 273.15, 'degF': k => (k - 273.15) * 9 / 5 + 32, 'K': k => k};
+const conv = (x, from, to, cat) => cat === 'Temperature' ? FROMK[to](TOK[from](x)) : x * UF[cat][from] / UF[cat][to];
 function units(){
   const cat = Object.keys(UNITS).find(k => UNITS[k].includes(T.uf)) || 'Length';
   const opts = c => UNITS[c].map(u => `<option ${u === T.uf ? '' : ''}>${u}</option>`).join('');
@@ -116,10 +143,12 @@ function units(){
   uf.value = UNITS[cat].includes(T.uf) ? T.uf : UNITS[cat][0]; ut.value = UNITS[cat].includes(T.ut) ? T.ut : UNITS[cat][1];
   const go = () => {
     T.uv = $('#uv').value; T.uf = uf.value; T.ut = ut.value; save();
+    const cat = $('#ucat').value;
     try{
-      const x = +EC.evaluate(T.uv), u = R.unit(x, T.uf);
-      $('#uout').textContent = `${fmt.num(x)} ${T.uf} = ${fmt.num(u.toNumber(T.ut))} ${T.ut}`;
-      $('#uall').textContent = UNITS[$('#ucat').value].filter(k => k !== T.uf).map(k => { try{ return `${fmt.num(u.toNumber(k))} ${k}`; }catch(e){ return null; } }).filter(Boolean).join('\n');
+      const x = +EC.evaluate(T.uv);
+      if (!isFinite(x)) throw new Error('Enter a number to convert.');
+      $('#uout').textContent = `${fmt.num(x)} ${T.uf} = ${fmt.num(conv(x, T.uf, T.ut, cat))} ${T.ut}`;
+      $('#uall').textContent = UNITS[cat].filter(k => k !== T.uf).map(k => `${fmt.num(conv(x, T.uf, k, cat))} ${k}`).join('\n');
     }catch(e){ $('#uout').innerHTML = `<span class="err">${esc(e.message)}</span>`; $('#uall').textContent = ''; }
   };
   $('#ucat').addEventListener('change', e => { const c = e.target.value; uf.innerHTML = opts(c); ut.innerHTML = opts(c); uf.value = UNITS[c][0]; ut.value = UNITS[c][1]; go(); });
@@ -132,23 +161,35 @@ function units(){
 const RC = [['Black','#111'],['Brown','#7b3f00'],['Red','#d81e1e'],['Orange','#ff7a00'],['Yellow','#f6d000'],['Green','#1a9b3c'],['Blue','#1d5fd6'],['Violet','#7b3fc4'],['Gray','#8a8a8a'],['White','#f2f2f2']];
 const MULT = [...RC.map((c, i) => [c[0], c[1], Math.pow(10, i)]), ['Gold', '#c9a227', 0.1], ['Silver', '#b8b8b8', 0.01]];
 const TOL = [['Gold ±5%', '#c9a227', 5], ['Silver ±10%', '#b8b8b8', 10], ['Brown ±1%', '#7b3f00', 1], ['Red ±2%', '#d81e1e', 2], ['Green ±0.5%', '#1a9b3c', .5], ['Blue ±0.25%', '#1d5fd6', .25], ['Violet ±0.1%', '#7b3fc4', .1]];
+// 4.7k, 330, 1M, and the letter-as-decimal-point way resistors are marked: 4k7 = 4.7 kΩ, 1R5 = 1.5 Ω, R47 = 0.47 Ω
+function ohms(t){
+  const s = String(t).trim().replace(/Ω|ohms?$/i, '').replace(/[\s,]/g, '');
+  if (!s) return NaN;
+  const plain = /^(\d*\.?\d+)([kKmMgG]?)$/.exec(s);
+  if (plain) return +plain[1] * ({'': 1, 'k': 1e3, 'm': 1e6, 'g': 1e9}[plain[2].toLowerCase()]);
+  const marked = /^(\d*)([kKmMgGrR])(\d*)$/.exec(s);
+  if (marked){
+    const suf = marked[2].toLowerCase(), mul = suf === 'r' ? 1 : {'k': 1e3, 'm': 1e6, 'g': 1e9}[suf];
+    return +((marked[1] || '0') + (marked[3] ? '.' + marked[3] : '')) * mul;
+  }
+  return NaN;
+}
 function res(){
   const five = !!T.b5; if (!Array.isArray(T.bands5) || T.bands5.length !== 5) T.bands5 = [4, 7, 0, 1, 2];
   const b = five ? T.bands5 : T.bands, nd = five ? 3 : 2, digits = b.slice(0, nd).reduce((a, d) => a * 10 + d, 0), val = digits * MULT[b[nd]][2], tol = TOL[b[nd + 1]] || TOL[0];
   const sel = (i, arr, l) => `<label class="field">${l}<select class="inp" data-b="${i}">${arr.map((c, k) => `<option value="${k}" ${b[i] === k ? 'selected' : ''}>${c[0]}</option>`).join('')}</select></label>`;
   const pic = (cols, w) => { const xs = cols.length === 5 ? [72, 102, 132, 162, 232] : [80, 115, 150, 230]; return `<svg viewBox="0 0 320 80" style="width:100%;max-width:${w}px;display:block;margin:auto" role="img" aria-label="Resistor bands"><path d="M0 40H40M280 40H320" stroke="#999" stroke-width="5"/><rect x="40" y="10" width="240" height="60" rx="26" fill="#d9c08f"/>${cols.map((c, i) => `<rect x="${xs[i]}" y="10" width="16" height="60" fill="${c}"/>`).join('')}</svg>`; };
-  const e = x => `${fmt.eng(x) || fmt.num(x)}Ω`;
+  const e = x => `${fmt.eng(x, true) || fmt.num(x)}Ω`;
   body.innerHTML = `<div class="sgrid"><div class="card"><h3>Colors → value</h3><div class="row" style="margin-bottom:10px">Bands ${[4, 5].map(k => `<button class="btn sm" data-nb="${k}" aria-pressed="${five === (k === 5)}">${k}</button>`).join('')}</div>
   ${pic([...b.slice(0, nd).map(d => RC[d][1]), MULT[b[nd]][1], tol[1]], 420)}
   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">${b.slice(0, nd).map((_, i) => sel(i, RC, `Digit ${i + 1}`)).join('')}${sel(nd, MULT, 'Multiplier')}${sel(nd + 1, TOL, 'Tolerance')}</div>
   <div class="res" id="cout" style="margin-top:10px;font-size:22px"><b>${esc(e(val))}</b>  ±${tol[2]}%\n<span style="font-size:14px">Range: ${esc(e(val * (1 - tol[2] / 100)))} → ${esc(e(val * (1 + tol[2] / 100)))}</span></div></div>
-  <div class="card"><h3>Value → colors</h3><label class="field">Value (e.g. 4.7k, 330 or 1M) <input class="inp" id="rv" value="${esc(T.rv)}" autocomplete="off"></label><div class="res" id="rout" style="margin-top:10px"></div></div></div>`;
+  <div class="card"><h3>Value → colors</h3><label class="field">Value (e.g. 4.7k, 4k7, 330 or 1M) <input class="inp" id="rv" value="${esc(T.rv)}" autocomplete="off"></label><div class="res" id="rout" style="margin-top:10px"></div></div></div>`;
   body.querySelectorAll('[data-b]').forEach(q => q.addEventListener('change', () => { b[+q.dataset.b] = +q.value; save(); res(); }));
   body.querySelectorAll('[data-nb]').forEach(q => q.addEventListener('click', () => { T.b5 = q.dataset.nb === '5'; save(); res(); }));
   const go = () => {
-    T.rv = $('#rv').value; save(); const out = $('#rout'), m = T.rv.trim().match(/^(\d*\.?\d+)\s*([kKmMgG]?)\s*(?:Ω|ohms?)?$/i);
-    if (!m){ out.textContent = 'Enter a value like 4.7k'; return; }
-    const x = +m[1] * ({'': 1, k: 1e3, m: 1e6, g: 1e9}[m[2].toLowerCase()]); if (!(x > 0)){ out.textContent = 'Value too small'; return; }
+    T.rv = $('#rv').value; save(); const out = $('#rout'), x = ohms(T.rv);
+    if (!isFinite(x) || !(x > 0)){ out.textContent = 'Enter a value like 4.7k, 4k7 or 330'; return; }
     let p = Math.floor(Math.log10(x) + 1e-12) - nd + 1, d = Math.round(x / 10 ** p); if (d >= 10 ** nd){ d /= 10; p++; } if (p > 9 || p < -2){ out.textContent = `Outside the ${nd + 2}-band range`; return; }
     const mi = p >= 0 ? p : p === -1 ? 10 : 11, ds = String(d).padStart(nd, '0').split('').map(Number), T0 = five ? TOL[2] : TOL[0], y = d * 10 ** p;
     out.innerHTML = `${ds.map(q => RC[q][0]).join(' – ')} – ${MULT[mi][0]} – ${T0[0].replace(' ', ' (')})\n${Math.abs(y / x - 1) > 1e-6 ? `Nearest ${nd}-digit value: ${esc(e(y))}\n` : ''}${pic([...ds.map(q => RC[q][1]), MULT[mi][1], T0[1]], 260)}`; };

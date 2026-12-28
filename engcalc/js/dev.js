@@ -24,7 +24,7 @@ function num(s){
   try{ const r = +EC.evaluate(t); if (isFinite(r)) return r; }catch(e){}
   return NaN;
 }
-const U = (x, un) => { if (!isFinite(x)) return '—'; const e = fmt.eng(x); if (e == null) return fmt.num(x) + (un ? ' ' + un : ''); return /\s/.test(e) ? e + un : e + ' ' + un; };
+const U = (x, un) => { if (!isFinite(x)) return '—'; const e = fmt.eng(x, true); if (e == null) return fmt.num(x) + (un ? ' ' + un : ''); return /\s/.test(e) ? e + un : e + ' ' + un; };
 const pct = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(x && Math.abs(x) < 1e-3 ? 4 : 3) + ' %';
 const field = (label, id, val, extra = '') => `<label class="field">${label}<input class="inp" id="${id}" value="${esc(val)}" autocomplete="off" spellcheck="false" ${extra}></label>`;
 const sel = (label, id, opts, cur) => `<label class="field">${label}<select class="inp" id="${id}">${opts.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
