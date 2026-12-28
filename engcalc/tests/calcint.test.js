@@ -52,10 +52,12 @@ for (const [f, F] of CASES){
 }
 
 /* ---------- what the rules cannot do says so ---------- */
-refuses('e^(x^2)', 'no elementary antiderivative');
-refuses('sin(x)/x', 'sine integral');
+for (const [f, w] of [['e^(x^2)', 'erfi'], ['e^(-3x^2)', 'erf('], ['sin(x)/x', 'Si'], ['cos(2x)/x', 'Ci'], ['e^x/x', 'Ei'], ['1/ln(x)', 'li'], ['sin(x^2)', 'FresnelS']]){ const R = does(f, 'special function'); if (R) ok(R.text.includes(w) && /cannot be written/.test(JSON.stringify(R.steps)), `${f} names ${w}: ${R.text}`); }
+// known values of the special functions
+near(CI.special.Si(1), 0.946083070367183, 'Si(1)'); near(CI.special.Ci(1), 0.337403922900968, 'Ci(1)'); near(CI.special.Ei(1), 1.895117816355937, 'Ei(1)'); near(CI.special.Ei(-1), -0.219383934395520, 'Ei(−1)'); near(CI.special.li(2), 1.045163780117493, 'li(2)'); near(CI.special.erfi(1), 1.650425758797543, 'erfi(1)'); near(CI.special.FresnelS(1), 0.438259147390355, 'S(1)'); near(CI.special.FresnelC(1), 0.779893400376823, 'C(1)'); near(CI.special.Si(20), 1.548241701043440, 'Si(20)');
+// the substitutions, with textbook answers
+for (const [f, g] of [['sqrt(1-x^2)', '(asin(x)+x*sqrt(1-x^2))/2'], ['sqrt(x^2+4)', 'x*sqrt(x^2+4)/2+2*ln(x+sqrt(x^2+4))'], ['1/(x^2+1)^2', 'x/(2(x^2+1))+atan(x)/2'], ['x/(x^2+1)^2', '-1/(2(x^2+1))'], ['1/(x^2+2x+5)^2', '(x+1)/(8(x^2+2x+5))+atan((x+1)/2)/16'], ['1/(1+e^x)', 'x-ln(1+e^x)'], ['cos(ln(x))', 'x*(cos(ln(x))+sin(ln(x)))/2'], ['1/(1+sqrt(x))', '2*sqrt(x)-2*ln(1+sqrt(x))'], ['1/(2+cos(x))', '2/sqrt(3)*atan(tan(x/2)/sqrt(3))'], ['sec(x)^3', '(sec(x)*tan(x)+ln(abs(sec(x)+tan(x))))/2'], ['asin(x)', 'x*asin(x)+sqrt(1-x^2)'], ['x*e^x/(x+1)^2', 'e^x/(x+1)'], ['1/(x^2*sqrt(x^2+4))', '-sqrt(x^2+4)/(4x)'], ['e^(sqrt(x))', '2*e^(sqrt(x))*(sqrt(x)-1)']]){ const R = does(f, 'substitution'); if (R){ const h = 1e-6; let good = 0, seen = 0; for (const x of [.3, .55, .8, 1.4, 2.6]){ const M = require('../vendor/math.js'), d = CI.eval(M.parse(R.text), 'x', x) - CI.eval(M.parse(g), 'x', x), d2 = CI.eval(M.parse(R.text), 'x', x + .01) - CI.eval(M.parse(g), 'x', x + .01); if (isFinite(d) && isFinite(d2)){ seen++; if (Math.abs(d - d2) < 1e-6) good++; } } ok(seen >= 2 && good === seen, `${f}: ${R.text} against ${g}`); } }
 refuses('sqrt(1+x^3)', 'elliptic');
-refuses('1/ln(x)', 'logarithmic integral');
 refuses('x^x', 'no elementary antiderivative');
 
 /* ---------- the numerical sums ---------- */

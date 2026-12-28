@@ -24,13 +24,13 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPS = ['hub', 'study']
 STUDY = ['home', 'tasks', 'courses', 'calendar', 'focus', 'stats', 'room', 'projects', 'me']
-ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'practice', 'linalg', 'mech', 'materials', 'ecalc', 'mecha', 'tools', 'dev', 'lab', 'sim', 'robo', 'plc', 'db']
+ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'practice', 'calculus', 'linalg', 'mech', 'materials', 'ecalc', 'mecha', 'tools', 'dev', 'lab', 'sim', 'robo', 'plc', 'db']
 APPS = MAPS + STUDY + ENG
 TITLES = {'home': 'Home', 'tasks': 'Tasks', 'courses': 'Courses', 'focus': 'Focus', 'stats': 'Stats',
           'room': 'Study room', 'projects': 'Projects', 'hub': 'Calculator & tools', 'study': 'Study life', 'calendar': 'Calendar', 'me': 'Me',
           'calc': 'Calculator', 'graph': 'Function Graphs', 'solve': 'Equation Solver',
           'circuit': 'Logic Circuit Simulator', 'elec': 'Electric Circuit Solver',
-          'notes': 'Notes', 'mech': 'Machine Design', 'practice': 'Practice', 'linalg': 'Linear Algebra', 'materials': 'Engineering Materials', 'ecalc': 'Electrical Calculators', 'mecha': 'Mechatronics', 'tools': 'Engineering Tools',
+          'notes': 'Notes', 'mech': 'Machine Design', 'practice': 'Practice', 'linalg': 'Linear Algebra', 'calculus': 'Calculus', 'materials': 'Engineering Materials', 'ecalc': 'Electrical Calculators', 'mecha': 'Mechatronics', 'tools': 'Engineering Tools',
           'dev': 'Developer Tools', 'lab': 'Lab (MATLAB-style)', 'sim': 'Arduino Simulator',
           'robo': 'Mobile Robots', 'plc': 'PLC & Process Control', 'db': 'Database'}
 
@@ -655,7 +655,7 @@ def screens(browser, base):
     # the calculus cards and the same rules typed in the calculator
     pg.evaluate("EC.go('solve'); document.querySelector('#v-solve [data-tab=calc]').click()")
     pg.fill('#sif', 'x*log(x)'); pg.click('#sigo'); check('solve: antiderivative with steps', 'ln(10)' in pg.inner_text('#siout') and pg.locator('#sisteps .st').count() >= 4, pg.inner_text('#siout'))
-    pg.fill('#sif', 'e^(x^2)'); pg.click('#sigo'); check('solve: an integral outside the rules says so', 'outside the rules' in pg.inner_text('#siout'), pg.inner_text('#siout'))
+    pg.fill('#sif', 'e^(x^2)'); pg.click('#sigo'); check('solve: an integral with a named special function', 'erfi' in pg.inner_text('#siout'), pg.inner_text('#siout')); pg.fill('#sif', 'x^x'); pg.click('#sigo'); check('solve: an integral outside the rules says so', 'outside the rules' in pg.inner_text('#siout'), pg.inner_text('#siout'))
     pg.fill('#snn', '4'); pg.select_option('#snm', 'simpson'); pg.click('#sngo'); check('solve: Simpson with its table', '0.3333' in pg.inner_text('#snout') and pg.locator('#sntable tbody tr').count() == 5, pg.inner_text('#snout'))
     bad = pg.evaluate("""() => { const E = EC.evaluate, bad = [], near = (q, w) => { let r; try { r = E(q); } catch (e){ return bad.push(q + ': ' + e.message); } if (!(Math.abs(r - w) < 1e-9)) bad.push(q + ' = ' + r); };
       near('riemann(x^2, x, 0, 1, 4)', .21875); near('riemann(x^2, x, 0, 1, 4, midpoint)', .328125); near('trapz(x^2, x, 0, 1, 4)', .34375); near('simpson(x^2, x, 0, 1, 4)', 1 / 3); near('integ(x^2, x, 0, 3)', 9);
@@ -754,6 +754,11 @@ def sheets(browser, base):
     pg.mouse.move(bb['x'] + bb['width'] * .5, bb['y'] + bb['height'] * .35); pg.mouse.down(); pg.mouse.move(bb['x'] + bb['width'] * .5, bb['y'] + bb['height'] * .65, steps=4); pg.mouse.up(); pg.wait_for_timeout(150); check('mech: a drag adds a weld line', pg.evaluate("EC.sheets.mech.read().lines.length") == n0 + 1); pg.click('.mplace [data-pl]')
 
     # linear algebra: grid of cells, sizes, paste; links from Solve
+    go(pg, 'calculus'); pg.evaluate("() => EC.sheets.calculus.solveWith('ode', 'o1', {...EC.sheets.calculus.P.ode.items[0].ex[0][1]})")
+    check('calculus: differential equation with a starting value', '2·e^(x^2/2)' in pg.evaluate("document.querySelector('#cusum').textContent") and pg.locator('#cudraw svg').count() == 1, pg.inner_text('#cusum'))
+    pg.fill('#cuform [data-k=F]', '-2*x*y'); pg.wait_for_timeout(500); check('calculus: typing solves the new equation', 'e^(x^2)' in pg.evaluate("document.querySelector('#cusum').textContent"), pg.inner_text('#cusum'))
+    pg.click('#cutabs [data-t=mul]'); pg.evaluate("() => EC.sheets.calculus.solveWith('mul', 'dbl', {...EC.sheets.calculus.P.mul.items[0].ex[0][1]})"); check('calculus: double integral', '0.0416' in pg.inner_text('#cusum'), pg.inner_text('#cusum'))
+    pg.click('#cutabs [data-t=int]'); pg.fill('#cuform [data-k=b]', 'inf'); pg.fill('#cuform [data-k=a]', '1'); pg.fill('#cuform [data-k=F]', '1/x'); pg.wait_for_timeout(400); check('calculus: a divergent integral says so', 'diverges' in pg.inner_text('#cures').lower(), pg.inner_text('#cures')[-200:])
     go(pg, 'linalg'); pg.evaluate("() => { const S = EC.sheets.linalg; S.solveWith('sys', 'det', {...S.P.sys.items.find(i => i.id === 'det').ex[0][1], A: [[1, 2], [3, 4]]}); }")
     check('linalg: determinant', '2' in pg.inner_text('#lasum') and pg.locator('#laform .mxg input').count() == 4, pg.inner_text('#lasum'))
     pg.click('#laform [data-sz="r+"]'); pg.click('#laform [data-sz="c+"]'); check('linalg: grid grows', pg.locator('#laform .mxg input').count() == 9)

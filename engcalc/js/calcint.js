@@ -29,12 +29,16 @@ const numOf = n => {
   if (n.type === 'OperatorNode' && n.fn === 'divide'){ const a = numOf(n.args[0]), b = numOf(n.args[1]); return a != null && b ? a / b : null; }
   return null;
 };
-const simp = n => { try { return math.simplify(n); } catch (e){ return n; } };
+// math.js likes to write exp(x); here it stays a power of e, so that equal powers can meet and cancel
+const noExp = n => { const m = n.map(noExp); return m.type === 'FunctionNode' && m.name === 'exp' && m.args.length === 1 ? pow(SY('e'), m.args[0]) : m; };
+const simp = n => { try { return noExp(math.simplify(n)); } catch (e){ return n; } };
 const hasV = (n, v) => { let f = false; try { n.traverse((q, p, par) => { if (q.type === 'SymbolNode' && q.name === v && !(par && par.type === 'FunctionNode' && p === 'fn')) f = true; }); } catch (e){ f = String(n).includes(v); } return f; };
 // tidy the tree for reading: fractions instead of decimals, a minus in front instead of a negative factor
 function norm(n){
+  if (n.type === 'ParenthesisNode') return norm(n.content);
   const v = numOf(n);
-  if (v != null && !Number.isInteger(v)){ const r = rat(v); if (r && Math.abs(r[1]) < 1000) return div(K(r[0]), K(r[1])); }
+  if (v != null && !Number.isInteger(v)){ const r = rat(v); if (r && Math.abs(r[1]) < 1000) return div(K(r[0]), K(r[1]));
+    const q = rat(v * v); if (q && q[0] > 0 && q[0] < 1e4 && q[1] < 1000){ let m = q[0] * q[1], o = 1; for (let k = 2; k * k <= m; k++) while (m % (k * k) === 0){ m /= k * k; o *= k; } const c = rat(o / q[1]); if (m > 1 && m < 1000){ const S = fn('sqrt', K(m)), t = c[0] === 1 ? S : mul(K(c[0]), S), w = c[1] === 1 ? t : div(t, K(c[1])); return v < 0 ? neg(w) : w; } } }
   if (n.type === 'OperatorNode'){
     if (n.fn === 'multiply'){ let A = n.args.map(norm).filter(a => numOf(a) !== 1);
       if (!A.length) return K(1);
@@ -70,22 +74,39 @@ const stripNeg = x => {
   if (x.type === 'OperatorNode' && x.fn === 'multiply'){ const i = x.args.findIndex(a => numOf(a) != null && numOf(a) < 0); if (i >= 0){ const A = x.args.map((a, k) => k === i ? KN(-numOf(a)) : a).filter(a => numOf(a) !== 1); return A.length === 0 ? K(1) : A.length === 1 ? A[0] : mul(...A); } }
   return x;
 };
-const show = n0 => {
+const show = n0 => raw(n0).replace(/\d*\.\d{7,}(?:e[+-]?\d+)?/g, m => { const z = +(+m).toPrecision(6); return String(z); });
+const raw = n0 => {
   let n = n0; try { n = norm(n0); } catch (e){ n = n0; }
   let s; try { s = n.toString(); } catch (e){ s = String(n); }
-  s = s.replace(/\bexp\(/g, 'e^(');
+  s = s.replace(/\bexp\(/g, 'e^(').replace(/\^ ?([\wθ.]+) ?\^ ?([\wθ.]+)/g, '^($1^$2)').replace(/-\((\d+(?: \/ \d+)?) \* ([a-zθ])\)/g, '-$1 * $2');
   return s.replace(/\s*\^\s*/g, '^').replace(/\s*\*\s*/g, '·').replace(/\s*\/\s*/g, '/').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')
     .replace(/(\d)\s+([a-zA-Z(])/g, '$1$2').replace(/\s*([+−])\s*/g, ' $1 ').replace(/·/g, '·').replace(/\s+/g, ' ').trim();
 };
-const showF = n => show(n).replace(/·/g, '*').replace(/−/g, '-');           // the same, in the form the calculator accepts
+const showF = n => raw(n).replace(/·/g, '*').replace(/−/g, '-');           // the same, in the form the calculator accepts
 // rename a one-argument function everywhere, also inside itself: ln(ln(x))
 const rename = (n, a, b) => n.type === 'FunctionNode' ? new math.FunctionNode(SY(n.name === a && n.args.length === 1 ? b : n.name), n.args.map(q => rename(q, a, b))) : n.map(q => rename(q, a, b));
 const natLog = n => { try { return rename(n, 'ln', 'log'); } catch (e){ return n; } };
+/* The four integrals that get their own name because no elementary function does the job. */
+const EG = 0.5772156649015329;
+const ein = z => { let s = 0, t = 1; for (let k = 1; k < 200; k++){ t *= z / k; s += t / k; if (Math.abs(t / k) < 1e-17 * Math.abs(s)) break; } return s; };   // ∫₀ᶻ (e^t − 1)/t dt
+const gaussL = (f, a, b, n = 40) => { let s = 0; const h = (b - a) / n, G = [[-0.9061798459386640, 0.2369268850561891], [-0.5384693101056831, 0.4786286704993665], [0, 0.5688888888888889], [0.5384693101056831, 0.4786286704993665], [0.9061798459386640, 0.2369268850561891]]; for (let i = 0; i < n; i++) for (const [x, w] of G) s += w * f(a + h * (i + (x + 1) / 2)); return s * h / 2; };
+const SPEC = {
+  Si: x => gaussL(t => t ? Math.sin(t) / t : 1, 0, x, 20 + Math.ceil(Math.abs(x))),
+  Ci: x => { x = Math.abs(x); return x ? EG + Math.log(x) + gaussL(t => t ? (Math.cos(t) - 1) / t : 0, 0, x, 20 + Math.ceil(x)) : -Infinity; },
+  Ei: x => x === 0 ? -Infinity : x > -30 && x < 40 ? EG + Math.log(Math.abs(x)) + (x > -5 ? ein(x) : gaussL(t => t ? Math.expm1(t) / t : 1, 0, x, 60)) : (() => { let s = 1, t = 1; for (let k = 1; k < Math.abs(x); k++){ const u = t * k / x; if (Math.abs(u) > Math.abs(t)) break; t = u; s += t; } return Math.exp(x) / x * s; })(),
+  li: x => x > 0 && x !== 1 ? SPEC.Ei(Math.log(x)) : x === 0 ? 0 : NaN,
+  FresnelS: x => gaussL(t => Math.sin(Math.PI * t * t / 2), 0, x, 20 + Math.ceil(2 * x * x)),
+  FresnelC: x => gaussL(t => Math.cos(Math.PI * t * t / 2), 0, x, 20 + Math.ceil(2 * x * x)),
+  erfi: x => 2 / Math.sqrt(Math.PI) * gaussL(t => Math.exp(t * t), 0, x, 30 + Math.ceil(4 * Math.abs(x)))
+};
+CI.special = SPEC;
+const SPN = Object.keys(SPEC), CODE = new WeakMap(), BASE = SPN.map(k => [k, SPEC[k]]);
 const evalu = (n, v, x, scope) => {
   try {
-    const s = new Map(scope || []);
+    const s = new Map(scope || BASE);  if (scope) SPN.forEach(k => s.set(k, SPEC[k]));
     if (v) s.set(v, x);
-    const y = natLog(n).compile().evaluate(s);
+    let c = CODE.get(n); if (!c) CODE.set(n, c = natLog(n).compile());
+    const y = c.evaluate(s);
     if (typeof y === 'number') return y;
     if (y && typeof y.re === 'number' && Math.abs(y.im) < 1e-12) return y.re;
     return NaN;
@@ -94,13 +115,13 @@ const evalu = (n, v, x, scope) => {
 CI.show = show; CI.showF = showF; CI.eval = (n, v, x) => evalu(n, v, x);
 /* The typed expression, in the terms the rules below use: log(x) is base 10 as in the calculator, so it becomes ln(x)/ln(10);
    exp(x) becomes e^x; a variable the person gave a value to becomes that value. */
-const parse = (s, v) => {
+const parse = (s, v, keep = []) => {
   s = String(s).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi').replace(/√/g, 'sqrt');
   if (!s.trim()) fail('Enter a function of ' + (v || 'x') + ', for example x*e^x.');
   const scope = root.EC && root.EC.scope, n = math.parse(s);
   n.traverse(q => { if (!['OperatorNode', 'FunctionNode', 'SymbolNode', 'ParenthesisNode'].includes(q.type) && !(q.type === 'ConstantNode' && typeof q.value === 'number') || q.type === 'OperatorNode' && !['add', 'subtract', 'multiply', 'divide', 'pow', 'unaryMinus', 'unaryPlus'].includes(q.fn)) fail('Write one function of x here, such as x^2*sin(x), without “=”, a comparison or text.'); });
   const go = q => {
-    if (q.type === 'SymbolNode' && q.name !== v && q.name !== 'e' && q.name !== 'pi' && scope && typeof scope.get(q.name) === 'number') return K(scope.get(q.name));
+    if (q.type === 'SymbolNode' && q.name !== v && !keep.includes(q.name) && q.name !== 'e' && q.name !== 'pi' && scope && typeof scope.get(q.name) === 'number') return K(scope.get(q.name));
     if (q.type !== 'FunctionNode') return q.map(go);
     const A = q.args.map(go);
     if (q.name === 'log10' || q.name === 'log') return div(fn('ln', A[0]), fn('ln', A[1] || K(10)));
@@ -111,7 +132,14 @@ const parse = (s, v) => {
   return go(n);
 };
 // the derivative; math.js writes the natural log as log, here it is always ln
-const deriv = (n, v) => rename(simp(math.derivative(natLog(n), v)), 'log', 'ln');
+const DSPEC = {FresnelS: g => fn('sin', mul(div(SY('pi'), K(2)), pow(g, K(2)))), FresnelC: g => fn('cos', mul(div(SY('pi'), K(2)), pow(g, K(2)))), Si: g => div(fn('sin', g), g), Ci: g => div(fn('cos', g), g), Ei: g => div(pow(SY('e'), g), g), li: g => div(K(1), fn('ln', g)), erf: g => mul(K(2), div(pow(SY('e'), neg(pow(g, K(2)))), fn('sqrt', SY('pi')))), erfi: g => mul(K(2), div(pow(SY('e'), pow(g, K(2))), fn('sqrt', SY('pi'))))};
+const deriv0 = (n, v) => rename(simp(math.derivative(natLog(n), v)), 'log', 'ln');
+const deriv = (n, v) => {
+  // Si, erf, … are held still one at a time and brought in by the chain rule
+  const L = [], go = q => { if (q.type === 'FunctionNode' && DSPEC[q.name]){ L.push(q); return SY('zz' + L.length); } return q.map(go); }, m = go(n); if (!L.length) return deriv0(n, v);
+  const back = q => q.map ? (q.type === 'SymbolNode' && /^zz\d+$/.test(q.name) ? L[+q.name.slice(2) - 1] : q.map(back)) : q;
+  return simp(back(L.reduce((s, q, i) => { const g = unwrap(q.args[0]), d = deriv0(m, 'zz' + (i + 1)); return numOf(d) === 0 ? s : add(s, mul(d, mul(DSPEC[q.name](g), deriv(g, v)))); }, hasV(m, v) ? deriv0(m, v) : K(0))));
+};
 // replace every occurrence of node `from` by `to`
 const subst = (n, from, to) => { const key = show(from); try { return n.transform(q => show(q) === key ? to : q); } catch (e){ return n; } };
 const clean = n => { try { return simp(expand(n)); } catch (e){ return n; } };
@@ -170,7 +198,7 @@ function check(F, f, v){
   const h = 1e-6, sc0 = new Map(); let good = 0, seen = 0;
   // a letter without a value is a constant: any value will do for the comparison
   f.traverse((q, p) => { if (q.type === 'SymbolNode' && p !== 'fn' && !['e', 'pi', 'i', v].includes(q.name) && !sc0.has(q.name)) sc0.set(q.name, 1.37 + 0.59 * sc0.size); });
-  for (const x of [0.37, 1.13, -0.61, 2.71, -1.94, 3.41, 0.83, -2.37, 1.77, 4.19]){
+  for (const x of [0.37, 1.13, -0.61, 2.71, -1.94, 3.41, 0.83, -2.37, 1.77, 4.19, 0.11, -0.23, 5.3, -4.7, 7.9]){
     const y = evalu(f, v, x, sc0); if (!isFinite(y)) continue;
     const a = evalu(F, v, x + h, sc0), b = evalu(F, v, x - h, sc0);
     if (!isFinite(a) || !isFinite(b)) continue;
@@ -221,29 +249,29 @@ function atomInt(n, v){
       }
       if (B != null && B > 0){
         const F = div(pow(bs, ex.node), mul(K(ex.a), fn('ln', bs)));
-        return {F, steps: [S1('Exponential rule', `${INT} ${show(bs)}^(${show(ex.node)}) d${v}`, `${INT} a^u du = a^u/ln a with a = ${fnum(B)} and u = ${show(ex.node)}`, `= ${showF(F)}`)]};
+        return {F, steps: [S1('Exponential rule', `${INT} ${show(bs)}^(${show(ex.node)}) d${v}`, `${INT} a^u du = a^u/ln a with a = ${fnum(B)} and u = ${show(ex.node)}`, `= ${show(F)}`)]};
       }
     }
     const k = numOf(n.args[1]), base = linArg(n.args[0], v);
     if (k != null && base && base.a){
     if (Math.abs(k + 1) < 1e-12){
       const F = div(fn('ln', abs(base.node)), K(base.a));
-      return {F, steps: [S1('Logarithm rule', `${INT} ${show(n)} d${v}: the power is −1, so the answer is a logarithm`, `${INT} (1/u) du = ln|u|, with u = ${show(base.node)} and du = ${fnum(base.a)} d${v}`, `= ${showF(F)}`)]};
+      return {F, steps: [S1('Logarithm rule', `${INT} ${show(n)} d${v}: the power is −1, so the answer is a logarithm`, `${INT} (1/u) du = ln|u|, with u = ${show(base.node)} and du = ${fnum(base.a)} d${v}`, `= ${show(F)}`)]};
     }
     const F = div(pow(base.node, K(k + 1)), K(base.a * (k + 1)));
-    return {F, steps: [S1('Power rule', `${INT} ${show(n)} d${v}`, `raise the power by 1 and divide by the new power: u = ${show(base.node)}, du = ${fnum(base.a)} d${v}`, `${INT} u^${fnum(k)} du = u^${fnum(k + 1)}/${fnum(k + 1)} = ${showF(F)}`)]};
+    return {F, steps: [S1('Power rule', `${INT} ${show(n)} d${v}`, `raise the power by 1 and divide by the new power: u = ${show(base.node)}, du = ${fnum(base.a)} d${v}`, `${INT} u^${fnum(k)} du = u^${fnum(k + 1)}/${fnum(k + 1)} = ${show(F)}`)]};
     }
   }
   if (n.type === 'OperatorNode' && n.fn === 'divide'){
     const top = numOf(n.args[0]), bt = unwrap(n.args[1]);
     if (top != null && bt.type === 'FunctionNode' && bt.name === 'sqrt'){ const g = linArg(bt.args[0], v);
       if (g && g.a){ const F = mul(K(2 * top / g.a), fn('sqrt', g.node));
-        return {F, steps: [S1('Square root rule', `${INT} ${show(n)} d${v}`, `1/√u du = 2√u, with u = ${show(g.node)} and du = ${fnum(g.a)} d${v}`, `= ${showF(F)}`)]}; } }
+        return {F, steps: [S1('Square root rule', `${INT} ${show(n)} d${v}`, `1/√u du = 2√u, with u = ${show(g.node)} and du = ${fnum(g.a)} d${v}`, `= ${show(F)}`)]}; } }
     if (top != null && bt.type === 'FunctionNode' && bt.name === 'sqrt'){ const q = poly(unwrap(bt.args[0]), v);
       if (q && q.length === 3 && Math.abs(q[1]) < 1e-13 && q[2] < 0 && q[0] > 0){ const k = Math.sqrt(-q[2]), a = Math.sqrt(q[0]), F = mul(K(top / k), fn('asin', div(mul(K(k), SY(v)), K(a))));
-        return {F, steps: [S1('Standard integral: arcsine', `${INT} ${show(n)} d${v}`, `${INT} du/√(a² − u²) = asin(u/a), with a = ${fnum(a)} and u = ${show(mul(K(k), SY(v)))}`, `= ${showF(F)}`)]}; } }
+        return {F, steps: [S1('Standard integral: arcsine', `${INT} ${show(n)} d${v}`, `${INT} du/√(a² − u²) = asin(u/a), with a = ${fnum(a)} and u = ${show(mul(K(k), SY(v)))}`, `= ${show(F)}`)]}; } }
     const bot = linArg(n.args[1], v);
-    if (top != null && bot && bot.a) return {F: mul(K(top / bot.a), fn('ln', abs(bot.node))), steps: [S1('Logarithm rule', `${INT} ${show(n)} d${v}`, `a constant over a linear expression: ${fnum(top)}/${fnum(bot.a)} · ln|${show(bot.node)}|`, `= ${showF(mul(K(top / bot.a), fn('ln', abs(bot.node))))}`)]};
+    if (top != null && bot && bot.a) return {F: mul(K(top / bot.a), fn('ln', abs(bot.node))), steps: [S1('Logarithm rule', `${INT} ${show(n)} d${v}`, `a constant over a linear expression: ${fnum(top)}/${fnum(bot.a)} · ln|${show(bot.node)}|`, `= ${show(mul(K(top / bot.a), fn('ln', abs(bot.node))))}`)]};
   }
   if (n.type === 'OperatorNode' && n.fn === 'pow'){
     const g0 = unwrap(n.args[0]), m0 = numOf(n.args[1]);
@@ -257,7 +285,7 @@ function atomInt(n, v){
           'csc2': {F: neg(fn('cot', G.node)), t: 'csc²u du = −cot u'},
           'sec3': {F: mul(K(1 / 2), add(mul(fn('sec', G.node), fn('tan', G.node)), fn('ln', abs(add(fn('sec', G.node), fn('tan', G.node)))))), t: 'sec³u du = ½(sec u tan u + ln|sec u + tan u|)'}
         }[g0.name + m0];
-        if (T) return {F: mul(K(1 / G.a), T.F), steps: [S1(`Standard integral: ${g0.name}^${m0}`, `${INT} ${show(n)} d${v}`, `with u = ${show(G.node)} and du = ${fnum(G.a)} d${v}`, T.t, `= ${showF(mul(K(1 / G.a), T.F))}`)]};
+        if (T) return {F: mul(K(1 / G.a), T.F), steps: [S1(`Standard integral: ${g0.name}^${m0}`, `${INT} ${show(n)} d${v}`, `with u = ${show(G.node)} and du = ${fnum(G.a)} d${v}`, T.t, `= ${show(mul(K(1 / G.a), T.F))}`)]};
       }
     }
   }
@@ -265,14 +293,15 @@ function atomInt(n, v){
     const g = linArg(n.args[0], v); if (!g || !g.a) return null;
     const F = mul(K(1 / g.a), OUTER[n.name](g.node));
     const rule = {sin: 'sin u du = −cos u', cos: 'cos u du = sin u', exp: 'e^u du = e^u', ln: 'ln u du = u ln u − u', tan: 'tan u du = −ln|cos u|', sec: 'sec u du = ln|sec u + tan u|', cot: 'cot u du = ln|sin u|', csc: 'csc u du = −ln|csc u + cot u|', atan: 'atan u du = u atan u − ½ln(1 + u²)', asin: 'asin u du = u asin u + √(1 − u²)', acos: 'acos u du = u acos u − √(1 − u²)', sinh: 'sinh u du = cosh u', cosh: 'cosh u du = sinh u', abs: '|u| du = u|u|/2'}[n.name];
-    return {F, steps: [S1(`Standard integral: ${n.name}`, `${INT} ${show(n)} d${v}`, `with u = ${show(g.node)}, du = ${fnum(g.a)} d${v}, so d${v} = du/${fnum(g.a)}`, `${INT} ${rule}`, `= ${showF(F)}`)]};
+    return {F, steps: [S1(`Standard integral: ${n.name}`, `${INT} ${show(n)} d${v}`, `with u = ${show(g.node)}, du = ${fnum(g.a)} d${v}, so d${v} = du/${fnum(g.a)}`, `${INT} ${rule}`, `= ${show(F)}`)]};
   }
   return null;
 }
 
 /* ---------- the rule set ---------- */
 function integ(n, v, ctx){
-  ctx = ctx || {d: 0, anc: []};
+  ctx = ctx || {d: 0};
+  if (n.type === 'OperatorNode' && n.fn === 'multiply' && factorsOf(n).some(q => unwrap(q).type === 'OperatorNode' && unwrap(q).fn === 'unaryMinus')) n = norm(n);
   n = unwrap(n);
   if (ctx.d > 6) fail('This one needs more steps than the panel will take.');
   if (!hasV(n, v)) return {F: mul(n, SY(v)), steps: [S1('Constant rule', `${INT} ${show(n)} d${v} = ${show(n)}·${v}`)]};
@@ -300,13 +329,17 @@ function integ(n, v, ctx){
     return {F: div(R.F, n.args[1]), steps: [S1('Divide by the constant', `${INT} (${show(n.args[0])})/${show(n.args[1])} d${v}`)].concat(R.steps)};
   }
   const a = atomInt(n, v); if (a) return a;
+  const memo = ctx.memo = ctx.memo || new Map(), key = v + '|' + raw(n), was = memo.get(key);
+  if (was && was.R) return was.R; if (was && was.d <= ctx.d) fail('This one is outside the rules here.');
+  if (Date.now() > (ctx.end = ctx.end || Date.now() + 2500)) fail('This one needs more steps than the panel will take.');
+  try { const R = rules(n, v, ctx); memo.set(key, {R}); return R; } catch (e){ memo.set(key, {d: ctx.d}); throw e; }
+}
+function rules(n, v, ctx){
   const pf = rationalInt(n, v, ctx); if (pf) return pf;
-  const tg = trigInt(n, v, ctx); if (tg) return tg;
-  const us = uSub(n, v, ctx); if (us) return us;
-  const et = expTrig(n, v); if (et) return et;
-  const bp = byParts(n, v, ctx); if (bp) return bp;
+  const good = R => R && check(R.F, n, v), rooted = anyNode(n, q => { const r = rootOf(q); return r && hasV(r.q, v); });
+  for (const rule of [trigInt, specialInt, uSub, expTrig, ...(rooted ? [rootSub, trigSub] : []), sinCosInt, ...(anyNode(n, q => q.type === 'OperatorNode' && q.fn === 'divide' && anyNode(q.args[1], z => z.type === 'OperatorNode' && z.fn === 'add' && anyNode(z, w => w.type === 'OperatorNode' && w.fn === 'pow' && isE(unwrap(w.args[0]))))) ? [expSub] : []), byParts, byPartsPower, hyper, logSub, expSub, halfTan]){ let q = null; try { q = rule(n, v, ctx); } catch (e){} if (good(q)) return q; }
   if ((ctx.ex || 0) < 2){ const ex2 = clean(expand(n)); if (show(ex2) !== show(n)){ const R = integ(ex2, v, {...ctx, ex: (ctx.ex || 0) + 1, d: ctx.d + 1}); return {F: R.F, steps: [S1('Multiply out the brackets', `${INT} ${show(n)} d${v} = ${INT} ${show(ex2)} d${v}`)].concat(R.steps)}; } }
-  fail(`This one is outside the rules here (${show(n)}). The panel does the power rule, standard forms, u-substitution, by parts, partial fractions and the usual trigonometric integrals.`);
+  fail(`This one is outside the rules here (${show(n)}). The panel does the power rule, standard forms, substitutions, by parts, partial fractions, trigonometric integrals and trigonometric substitution. Use the numerical integration for a value between two limits.`);
 }
 CI.integ = integ;
 
@@ -365,10 +398,20 @@ function factorPoly(c, v){
   }
   return fac;
 }
+// the factors as written, (x²+1)²·(x−1), are factored one at a time: that keeps repeated roots exact
+function factorNode(n, c, v){
+  const L = [];
+  const walk = (x, k) => { x = unwrap(x); if (x.type === 'OperatorNode' && x.fn === 'multiply') return x.args.every(a => walk(a, k)); if (x.type === 'OperatorNode' && x.fn === 'pow'){ const e = numOf(x.args[1]); return e != null && Number.isInteger(e) && e > 0 && walk(x.args[0], k * e); } const p = poly(x, v); if (!p) return false; if (pdeg(p) > 0) L.push([p, k]); return true; };
+  if (!n || !walk(n, 1) || !L.length) return factorPoly(c, v);
+  const out = [];
+  L.forEach(([p, k]) => factorPoly(p, v).forEach(f => { const key = f.lin || f.quad, o = out.find(g => { const h = g.lin || g.quad; return h.length === key.length && h.every((z, i) => near(z, key[i])); }); if (o) o.k += f.k * k; else out.push({...f, k: f.k * k}); }));
+  return out;
+}
 const pnorm = (c, k) => { let r = [1]; for (let i = 0; i < k; i++) r = pMul(r, c); return r; };
 
 function rationalInt(n, v, ctx){
-  const N0 = unwrap(n);
+  let N0 = unwrap(n);
+  if (N0.type === 'OperatorNode' && [N0.args[0], N0.args[1] || N0.args[0]].some(q => { q = unwrap(q); return q.type === 'OperatorNode' && hasV(q, v) && anyNode(q, z => z.type === 'OperatorNode' && z.fn === 'divide' && hasV(z.args[1], v)); })){ const one = oneFraction(N0, v); if (one) N0 = unwrap(one); }
   let P, Q;
   if (N0.type === 'OperatorNode' && N0.fn === 'divide'){ P = poly(unwrap(N0.args[0]), v); Q = poly(unwrap(N0.args[1]), v); }
   else { P = poly(N0, v); Q = [1]; }
@@ -384,14 +427,13 @@ function rationalInt(n, v, ctx){
     rest = r;
   }
   if (pdeg(rest) < 0 || rest.every(x => Math.abs(x) < 1e-13)) return {F: parts.length ? parts.reduce((a, b) => add(a, b)) : K(0), steps: steps.length ? steps : [S1('Polynomial', `${INT} ${show(n)} d${v}`)]};
-  const fac = factorPoly(Q, v);
-  if (fac.some(f => f.quad && f.k > 1)) fail('The bottom has a repeated quadratic factor, which is past the partial fractions this panel does.');
+  const fac = factorNode(N0.type === 'OperatorNode' && N0.fn === 'divide' ? N0.args[1] : null, Q, v);
   // unknowns: linear factor of multiplicity k has k constants; quadratic factor has one linear numerator
   const terms = []; let nx = 0;
   fac.forEach(f => {
     const others = pDiv(Q, pnorm(f.lin || f.quad, f.k))[0];
     if (f.lin) for (let j = 1; j <= f.k; j++){ terms.push({poly: pMul(others, pnorm(f.lin, f.k - j)), idx: [nx++], fac: f, j}); }
-    else terms.push({poly: pMul(others, [0, 1]), idx: [nx++], fac: f, j: 1}, {poly: pMul(others, [1]), idx: [nx++], fac: f, j: 1, c: true});
+    else for (let j = 1; j <= f.k; j++){ const o2 = pMul(others, pnorm(f.quad, f.k - j)); terms.push({poly: pMul(o2, [0, 1]), idx: [nx++], fac: f, j}, {poly: o2, idx: [nx++], fac: f, j, c: true}); }
   });
   const A = Array.from({length: nx}, () => new Array(nx).fill(0)), b = new Array(nx).fill(0);
   terms.forEach(t => { t.poly.forEach((co, d) => { if (d < nx) A[d][t.idx[0]] += co; }); });
@@ -416,15 +458,25 @@ function rationalInt(n, v, ctx){
       const r = -t.fac.lin[0];
       const F = t.j === 1 ? mul(K(t.c0), fn('ln', abs(sub(SY(v), K(r))))) : div(K(t.c0), mul(K(1 - t.j), pow(sub(SY(v), K(r)), K(t.j - 1))));
       parts.push(F);
-      steps.push(S1(t.j === 1 ? `Term ${i + 1}: a constant over a linear factor` : `Term ${i + 1}: a constant over a repeated linear factor`, `${INT} ${fnum(t.c0)}/(${v} ${r >= 0 ? '−' : '+'} ${fnum(Math.abs(r))})${t.j > 1 ? '^' + t.j : ''} d${v} = ${showF(F)}`));
+      steps.push(S1(t.j === 1 ? `Term ${i + 1}: a constant over a linear factor` : `Term ${i + 1}: a constant over a repeated linear factor`, `${INT} ${fnum(t.c0)}/(${v} ${r >= 0 ? '−' : '+'} ${fnum(Math.abs(r))})${t.j > 1 ? '^' + t.j : ''} d${v} = ${show(F)}`));
     } else {
       const bb = t.fac.quad[1], cc = t.fac.quad[0], B = t.c0, C = nxt;
       const disc = 4 * cc - bb * bb;
       if (disc <= 1e-12) fail('A quadratic factor with no real roots turned out to have one.');
       const half = B / 2, rem = C - half * bb;
       let F = K(0); const L = [];
-      if (Math.abs(half) > 1e-13){ const t1 = mul(K(half), fn('ln', abs(polyNode(t.fac.quad, v)))); F = add(F, t1); L.push(`${INT} ${fnum(half)}(2${v} ${bb >= 0 ? '+' : '−'} ${fnum(Math.abs(bb))})/(${polyText(t.fac.quad, v)}) d${v} = ${showF(t1)}`); }
-      if (Math.abs(rem) > 1e-13){ const k2 = 2 * rem / Math.sqrt(disc), arg = div(add(mul(K(2), SY(v)), K(bb)), K(Math.sqrt(disc))); const t2 = mul(K(k2), fn('atan', arg)); F = add(F, t2); L.push(`${INT} ${fnum(rem)}/(${polyText(t.fac.quad, v)}) d${v} = ${showF(t2)}`); }
+      if (t.j > 1){ // (Bx + C)/q^j: the 2x + b part is a power, the rest comes down one power at a time
+        const q0 = polyNode(t.fac.quad, v), qt = polyText(t.fac.quad, v), lin2 = add(mul(K(2), SY(v)), K(bb));
+        if (Math.abs(half) > 1e-13){ const t1 = div(K(half / (1 - t.j)), pow(q0, K(t.j - 1))); F = add(F, t1); L.push(`${INT} ${fnum(half)}(2${v} + ${fnum(bb)})/(${qt})^${t.j} d${v} = ${show(t1)}`); }
+        if (Math.abs(rem) > 1e-13){
+          let I = mul(K(2 / Math.sqrt(disc)), fn('atan', div(lin2, K(Math.sqrt(disc)))));
+          for (let j = 2; j <= t.j; j++) I = add(div(lin2, mul(K((j - 1) * disc), pow(q0, K(j - 1)))), mul(K(2 * (2 * j - 3) / ((j - 1) * disc)), I));
+          const t2 = mul(K(rem), I); F = add(F, t2);
+          L.push(`reduction formula, with q = ${qt} and D = 4c − b² = ${fnum(disc)}: ${INT} d${v}/q^j = (2${v} + b)/((j − 1)·D·q^(j−1)) + 2(2j − 3)/((j − 1)·D) · ${INT} d${v}/q^(j−1)`, `${INT} ${fnum(rem)}/(${qt})^${t.j} d${v} = ${show(t2)}`); }
+        parts.push(F); steps.push(S1('Term ' + (i + 1) + ': a repeated quadratic factor', ...L)); return;
+      }
+      if (Math.abs(half) > 1e-13){ const t1 = mul(K(half), fn('ln', polyNode(t.fac.quad, v))); F = add(F, t1); L.push(`${INT} ${fnum(half)}(2${v} ${bb >= 0 ? '+' : '−'} ${fnum(Math.abs(bb))})/(${polyText(t.fac.quad, v)}) d${v} = ${show(t1)}`); }
+      if (Math.abs(rem) > 1e-13){ const k2 = 2 * rem / Math.sqrt(disc), arg = div(add(mul(K(2), SY(v)), K(bb)), K(Math.sqrt(disc))); const t2 = mul(K(k2), fn('atan', arg)); F = add(F, t2); L.push(`${INT} ${fnum(rem)}/(${polyText(t.fac.quad, v)}) d${v} = ${show(t2)}`); }
       parts.push(F);
       steps.push(S1('Term ' + (i + 1) + ': a linear top over an irreducible quadratic', `split ${fnum(B)}${v} ${C >= 0 ? '+' : '−'} ${fnum(Math.abs(C))} into ${fnum(half)}·(2${v} ${bb >= 0 ? '+' : '−'} ${fnum(Math.abs(bb))}) ${rem >= 0 ? '+' : '−'} ${fnum(Math.abs(rem))}`, ...L));
     }
@@ -558,9 +610,150 @@ function uSub(n, v, ctx){
     if (hasV(F, 'u')) continue;
     const back = `every u becomes ${show(u)}: ${show(F).split('u').join('(' + show(u) + ')')}`;
     const head = [S1('Substitution', `${INT} ${show(n)} d${v}`, `let u = ${show(u)}, so du = ${show(du)} d${v}`, `the integral becomes ${INT} ${show(qU)} du`)];
-    return {F, steps: head.concat(R.steps, [S1('Put u back', back, `= ${showF(F)}`)])};
+    return {F, steps: head.concat(R.steps, [S1('Put u back', back, `= ${show(F)}`)])};
   }
   return null;
+}
+
+/* ---------- substitutions that change the variable ---------- */
+const swap = (n, f) => { const go = q => { const w = f(q); return w || q.map(go); }; return go(n); };
+const anyNode = (n, f) => { let hit = null; n.traverse(q => { if (!hit && f(q)) hit = q; }); return hit; };
+const isE = n => n.type === 'SymbolNode' && n.name === 'e';
+// √q written as sqrt(q) or q^(k/2): → {q, p: the power of √q}
+const rootOf = q => { if (q.type === 'FunctionNode' && q.name === 'sqrt') return {q: unwrap(q.args[0]), p: 1}; if (q.type === 'OperatorNode' && q.fn === 'pow'){ const k = numOf(q.args[1]); if (k != null && Number.isInteger(2 * k) && !Number.isInteger(k)) return {q: unwrap(q.args[0]), p: 2 * k}; } return null; };
+const fresh = v => v === 'x' || v === 'u' ? 't' : v === 't' ? 'w' : 'z';
+// change of variable: integrate T(t) in t, then put the old variable back with `back`
+function change(n, v, ctx, t, T, title, lines, back){
+  if (hasV(T, v)) return null;
+  const G = clean(T), R = integ(G, t, {...ctx, d: ctx.d + 1, rw: 0});
+  const F = simp(back(R.F)); if (hasV(F, t) && t !== v) return null;
+  return {F, steps: [S1(title, `${INT} ${show(n)} d${v}`, ...lines, `= ${INT} ${show(G)} d${t}`)].concat(R.steps, [S1('Back to ' + v, `= ${show(F)}`)])};
+}
+const setV = (n, v, to) => swap(n, q => q.type === 'SymbolNode' && q.name === v ? to : null);
+
+// integrals that define a function of their own
+function specialInt(n, v){
+  n = unwrap(n); const x = SY(v), said = (F, name, def) => ({F, steps: [S1('No elementary antiderivative', `${INT} ${show(n)} d${v} cannot be written with ordinary functions, so the answer uses ${name}`, `definition: ${def}`, `= ${show(F)}`)]});
+  if (n.type === 'OperatorNode' && n.fn === 'pow' && isE(unwrap(n.args[0]))){ const c = poly(unwrap(n.args[1]), v);
+    if (c && c.length === 3){ const [C, B, A] = c, k = Math.sqrt(Math.abs(A)), arg = add(mul(K(k), x), K(B / (2 * k) * Math.sign(A))), sc = Math.exp(C - B * B / (4 * A)), nm = A < 0 ? 'erf' : 'erfi';
+      const F = mul(K(sc / (2 * k)), mul(fn('sqrt', SY('pi')), fn(nm, A < 0 ? sub(mul(K(k), x), K(B / (2 * k))) : arg)));
+      return said(F, A < 0 ? 'the error function erf' : 'the imaginary error function erfi', A < 0 ? 'erf(z) = (2/√π) ∫₀ᶻ e^(−t²) dt' : 'erfi(z) = (2/√π) ∫₀ᶻ e^(t²) dt'); } }
+  if (n.type === 'FunctionNode' && ['sin', 'cos'].includes(n.name)){ const c = poly(unwrap(n.args[0]), v); if (c && c.length === 3 && !c[0] && !c[1]){ const a = Math.abs(c[2]), S = n.name === 'sin', w = fn('sqrt', div(K(2 * a), SY('pi'))), F0 = div(fn(S ? 'FresnelS' : 'FresnelC', mul(w, x)), w), F = S && c[2] < 0 ? neg(F0) : F0; return said(F, `the Fresnel integral ${S ? 'S' : 'C'}`, `Fresnel${S ? 'S' : 'C'}(z) = ∫₀ᶻ ${n.name}(πt²/2) dt`); } }
+  if (n.type === 'OperatorNode' && n.fn === 'divide'){ const top = unwrap(n.args[0]), bot = linArg(n.args[1], v);
+    if (bot && bot.a && !bot.b){ const s = K(1 / bot.a);
+      if (top.type === 'FunctionNode' && ['sin', 'cos'].includes(top.name)){ const g = linArg(top.args[0], v); if (g && g.a && !g.b){ const S = top.name === 'sin'; return said(mul(s, fn(S ? 'Si' : 'Ci', g.node)), S ? 'the sine integral Si' : 'the cosine integral Ci', S ? 'Si(z) = ∫₀ᶻ sin(t)/t dt' : 'Ci(z) = γ + ln z + ∫₀ᶻ (cos(t) − 1)/t dt'); } }
+      if (top.type === 'OperatorNode' && top.fn === 'pow' && isE(unwrap(top.args[0]))){ const g = linArg(top.args[1], v); if (g && g.a && !g.b) return said(mul(s, fn('Ei', g.node)), 'the exponential integral Ei', 'Ei(z) = ∫ e^t/t dt from −∞ to z'); } }
+    const c = numOf(top); if (c != null){ const d = unwrap(n.args[1]); if (d.type === 'FunctionNode' && d.name === 'ln'){ const g = linArg(d.args[0], v); if (g && g.a) return said(mul(K(c / g.a), fn('li', g.node)), 'the logarithmic integral li', 'li(z) = ∫₀ᶻ dt/ln t'); } } }
+  return null;
+}
+// sin^m u · cos^k u for whole m, k of any sign (tan, sec, csc, cot count as those)
+function sinCosInt(n, v, ctx){
+  let m = 0, k = 0, c = 1, arg = null, ok = true, seen = 0;
+  const put = (x, e) => { x = unwrap(x); const z = numOf(x); if (z != null){ c *= Math.pow(z, e); return; }
+    if (x.type === 'OperatorNode' && x.fn === 'multiply') return x.args.forEach(a => put(a, e)); if (x.type === 'OperatorNode' && x.fn === 'divide'){ put(x.args[0], e); return put(x.args[1], -e); } if (x.type === 'OperatorNode' && x.fn === 'unaryMinus'){ c *= Math.pow(-1, e); return put(x.args[0], e); }
+    if (x.type === 'OperatorNode' && x.fn === 'pow'){ const p = numOf(x.args[1]); if (p != null && Number.isInteger(p)) return put(x.args[0], e * p); }
+    if (x.type === 'FunctionNode' && x.args.length === 1){ const D = {sin: [1, 0], cos: [0, 1], tan: [1, -1], cot: [-1, 1], sec: [0, -1], csc: [-1, 0]}[x.name], a = show(x.args[0]); if (D && (arg == null || a === arg.s)){ arg = arg || {s: a, n: x.args[0]}; m += D[0] * e; k += D[1] * e; seen++; return; } } ok = false; };
+  put(n, 1); if (!ok || !seen) return null; const g = linArg(arg.n, v); if (!g || !g.a) return null;
+  const t = fresh(v), s2 = sub(K(1), pow(SY(t), K(2))), P = (b, e) => e === 0 ? null : e > 0 ? pow(b, K(e)) : div(K(1), pow(b, K(-e))), M = (...a) => { a = a.filter(Boolean); return a.length ? a.reduce((x, y) => mul(x, y)) : K(1); };
+  const C = K(c / g.a), go = (T, f, line) => { const up = [], dn = []; T.forEach(([b, e]) => { if (e > 0) up.push(e === 1 ? b : pow(b, K(e))); if (e < 0) dn.push(e === -1 ? b : pow(b, K(-e))); }); const top = M(C, ...up), G = dn.length ? div(top, M(...dn)) : top, R = integ(G, t, {...ctx, d: ctx.d + 1, rw: 0}); const F = setV(swap(R.F, q => f === 'tan' && q.type === 'FunctionNode' && q.name === 'atan' && unwrap(q.args[0]).type === 'SymbolNode' ? g.node : null), t, fn(f, g.node)); return {F, steps: [S1('Substitution', `${INT} ${show(n)} d${v}`, ...line, `= ${INT} ${show(G)} d${t}`)].concat(R.steps, [S1('Back to ' + v, `${t} = ${f}(${show(g.node)}): ${show(F)}`)])}; };
+  const T = SY(t), U = show(g.node);
+  const reduce = (nm, p) => { // ∫ sec^p or csc^p for odd p
+    const S = nm === 'sec', a = fn(nm, g.node), b = fn(S ? 'tan' : 'cot', g.node); let I = S ? fn('ln', abs(add(a, b))) : neg(fn('ln', abs(add(a, b))));
+    for (let j = 3; j <= p; j += 2) I = add(mul(K((S ? 1 : -1) / (j - 1)), mul(j === 3 ? a : pow(a, K(j - 2)), b)), mul(K((j - 2) / (j - 1)), I)); return I; };
+  const secs = (nm, e, p) => { // sin^e/cos^p with e even: write sin² = 1 − cos²
+    let F = K(0); const L = []; for (let j = 0; j <= e / 2; j++){ const co = binom(e / 2, j) * (j % 2 ? -1 : 1), q = p - 2 * j; if (q < 1) return null; F = add(F, mul(K(co), reduce(nm, q))); L.push(`${co < 0 ? '−' : j ? '+' : ''}${Math.abs(co) === 1 ? '' : Math.abs(co)}${nm}${q > 1 ? '^' + q : ''}(${U})`); }
+    F = mul(C, F); return {F, steps: [S1('Powers of ' + nm, `${INT} ${show(n)} d${v}`, e ? `= ${c === 1 ? '' : fnum(c)}${INT} (${L.join(' ')}) d${v}` : '', nm === 'sec' ? `reduction: ${INT} secⁿu du = secⁿ⁻²u tan u/(n − 1) + (n − 2)/(n − 1) ${INT} secⁿ⁻²u du, ending at ${INT} sec u du = ln|sec u + tan u|` : `reduction: ${INT} cscⁿu du = −cscⁿ⁻²u cot u/(n − 1) + (n − 2)/(n − 1) ${INT} cscⁿ⁻²u du, ending at ${INT} csc u du = −ln|csc u + cot u|`, `= ${show(F)}`)]}; };
+  if (k < 0 && k % 2 && m >= 0 && m % 2 === 0){ const q = secs('sec', m, -k); if (q) return q; } if (m < 0 && m % 2 && k >= 0 && k % 2 === 0){ const q = secs('csc', k, -m); if (q) return q; }
+  if (Math.abs(k) % 2 === 1) return go([[T, m], [s2, (k - 1) / 2]], 'sin', [`the power of cos is odd: ${t} = sin(${U}), cos²(${U}) = 1 − ${t}²`]);
+  if (Math.abs(m) % 2 === 1){ const R = go([[T, k], [s2, (m - 1) / 2]], 'cos', [`the power of sin is odd: ${t} = cos(${U}), sin²(${U}) = 1 − ${t}², d${t} = −sin(${U}) d(${U})`]); return {F: neg(R.F), steps: R.steps.concat([S1('The minus sign from d' + t, `= ${show(neg(R.F))}`)])}; }
+  if (m < 0 || k < 0) return go([[T, m], [add(K(1), pow(T, K(2))), -(m + k) / 2 - 1]], 'tan', [`both powers are even: ${t} = tan(${U}), sin² = ${t}²/(1 + ${t}²), cos² = 1/(1 + ${t}²), d(${U}) = d${t}/(1 + ${t}²)`]);
+  return null;
+}
+// n as one fraction P/Q in t, common factors cancelled; null when it is not a fraction of polynomials
+const pTidy = p => { const m = Math.max(...p.map(Math.abs)) || 1; p = p.map(z => Math.abs(z) < 1e-9 * m ? 0 : z); while (p.length > 1 && p[p.length - 1] === 0) p.pop(); return p; };
+function oneFraction(n, t){
+  const go = q => { q = unwrap(q); const c = numOf(q); if (c != null) return [[c], [1]]; if (q.type === 'SymbolNode') return q.name === t ? [[0, 1], [1]] : null; if (q.type !== 'OperatorNode') return null;
+    const A = q.args.map(go); if (A.some(z => !z)) return null;
+    const plus = (a, b, g) => a[1].length === b[1].length && a[1].every((z, i) => z === b[1][i]) ? [pAdd(a[0], b[0].map(z => g * z)), a[1]] : [pAdd(pMul(a[0], b[1]), pMul(b[0], a[1]).map(z => g * z)), pMul(a[1], b[1])];
+    if (q.fn === 'add') return A.reduce((a, b) => plus(a, b, 1)); if (q.fn === 'subtract') return plus(A[0], A[1], -1); if (q.fn === 'unaryMinus') return [A[0][0].map(z => -z), A[0][1]]; if (q.fn === 'multiply') return A.reduce((a, b) => [pMul(a[0], b[0]), pMul(a[1], b[1])]); if (q.fn === 'divide') return [pMul(A[0][0], A[1][1]), pMul(A[0][1], A[1][0])];
+    if (q.fn === 'pow'){ const k = numOf(q.args[1]); if (k == null || !Number.isInteger(k) || Math.abs(k) > 12) return null; const [a, b] = k < 0 ? [A[0][1], A[0][0]] : A[0]; return [pnorm(a, Math.abs(k)), pnorm(b, Math.abs(k))]; } return null; };
+  const R = go(n); if (!R) return null; let P = pTidy(R[0]), Q = pTidy(R[1]); if (Q.length === 1 && !Q[0]) return null; if (P.length > 40 || Q.length > 40) return null;
+  let a = P, b = Q; while (b.length > 1 || b[0]){ const m = b[b.length - 1]; b = b.map(z => z / m); let e = pTidy(pDiv(a, b)[1]); if (Math.max(...e.map(Math.abs)) < 1e-8 * (Math.max(...a.map(Math.abs)) || 1)) e = [0]; a = b; b = e; if (b.length === 1) break; }
+  if (b.length === 1 && !b[0] && a.length > 1){ P = pTidy(pDiv(P, a)[0]); Q = pTidy(pDiv(Q, a)[0]); }
+  const lead = Q[Q.length - 1]; P = P.map(z => snap(z / lead)); Q = Q.map(z => snap(z / lead)); return Q.length === 1 ? polyNode(P, t) : div(polyNode(P, t), polyNode(Q, t));
+}
+// t = ln x
+function logSub(n, v, ctx){
+  if (!anyNode(n, q => q.type === 'FunctionNode' && q.name === 'ln' && unwrap(q.args[0]).type === 'SymbolNode' && unwrap(q.args[0]).name === v)) return null;
+  const t = fresh(v), T = SY(t), ex = k => pow(SY('e'), k === 1 ? T : mul(K(k), T));
+  let pw = 1, body = swap(n, q => q.type === 'FunctionNode' && q.name === 'ln' && unwrap(q.args[0]).type === 'SymbolNode' && unwrap(q.args[0]).name === v ? T : null);
+  // powers of x left as factors join dx = e^t dt
+  const F0 = [], put = (x, e) => { x = unwrap(x); if (x.type === 'OperatorNode' && x.fn === 'multiply') return x.args.forEach(a => put(a, e)); if (x.type === 'OperatorNode' && x.fn === 'divide'){ put(x.args[0], e); return put(x.args[1], -e); } if (x.type === 'SymbolNode' && x.name === v){ pw += e; return; } if (x.type === 'OperatorNode' && x.fn === 'pow' && unwrap(x.args[0]).type === 'SymbolNode' && unwrap(x.args[0]).name === v && numOf(x.args[1]) != null){ pw += e * numOf(x.args[1]); return; } const r = rootOf(x); if (r && r.q.type === 'SymbolNode' && r.q.name === v){ pw += e * r.p / 2; return; } F0.push(e > 0 ? x : div(K(1), x)); };
+  put(body, 1); const T0 = F0.concat(Math.abs(pw) > 1e-12 ? [ex(pw)] : []); if (!T0.length) return null;
+  const G = T0.reduce((a, b) => mul(a, b)); return change(n, v, ctx, t, G, 'Substitution', [`${t} = ln ${v}, so ${v} = e^${t} and d${v} = e^${t} d${t}`], F => setV(swap(F, q => { if (q.type !== 'OperatorNode' || q.fn !== 'pow' || !isE(unwrap(q.args[0]))) return null; const g = linArg(q.args[1], t); return g && g.a && !g.b ? (g.a === 1 ? SY(v) : pow(SY(v), K(g.a))) : null; }), t, fn('ln', SY(v))));
+}
+// t = e^(ax), for a fraction built from e^(ax)
+function expSub(n, v, ctx){
+  let a = null; n.traverse(q => { if (q.type === 'OperatorNode' && q.fn === 'pow' && isE(unwrap(q.args[0]))){ const g = linArg(q.args[1], v); if (g && g.a) a = a == null ? Math.abs(g.a) : Math.min(a, Math.abs(g.a)); } }); if (a == null) return null;
+  const t = fresh(v), T = SY(t); let good = true;
+  const body = swap(n, q => { if (q.type === 'OperatorNode' && q.fn === 'pow' && isE(unwrap(q.args[0]))){ const g = linArg(q.args[1], v), k = g && g.a / a; if (!g || !g.a || !Number.isInteger(+k.toFixed(9))){ good = false; return q; } const b = K(Math.exp(g.b)); return k > 0 ? (g.b ? mul(b, pow(T, K(k))) : k === 1 ? T : pow(T, K(k))) : div(g.b ? b : K(1), pow(T, K(-k))); } return null; });
+  if (!good || hasV(body, v)) return null; const G = oneFraction(div(body, mul(K(a), T)), t); if (!G) return null;
+  const fq = quotient(body, mul(K(a), T)); // keeps the factors apart when it can
+  return change(n, v, ctx, t, fq && !anyNode(fq, q => q.type === 'OperatorNode' && q.fn === 'divide' && q !== fq) ? fq : G, 'Substitution', [`${t} = e^(${a === 1 ? '' : fnum(a)}${v}), so d${v} = d${t}/(${a === 1 ? '' : fnum(a)}${t})`], F => setV(F, t, pow(SY('e'), a === 1 ? SY(v) : mul(K(a), SY(v)))));
+}
+// t = the N-th root of ax + b
+function rootSub(n, v, ctx){
+  const frac = q => { if (q.type === 'FunctionNode' && (q.name === 'sqrt' || q.name === 'cbrt')) return {q: unwrap(q.args[0]), p: [1, q.name === 'sqrt' ? 2 : 3]}; if (q.type === 'OperatorNode' && q.fn === 'pow'){ const k = numOf(q.args[1]), f = k == null ? null : rat(k); if (f && f[1] > 1 && f[1] <= 6) return {q: unwrap(q.args[0]), p: f}; } return null; };
+  let g = null, ok = true, N = 1; const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  n.traverse(q => { const r = frac(q); if (r && hasV(r.q, v)){ const L = linArg(r.q, v); if (!L || !L.a || (g && (Math.abs(g.a - L.a) > 1e-12 || Math.abs(g.b - L.b) > 1e-12))) ok = false; else { g = L; N = N * r.p[1] / gcd(N, r.p[1]); } } }); if (!g || !ok || N > 12) return null;
+  const t = fresh(v), T = SY(t), P = k => k === 1 ? T : k > 0 ? pow(T, K(k)) : div(K(1), pow(T, K(-k))); let body = swap(n, q => { const r = frac(q); return r && hasV(r.q, v) ? P(r.p[0] * N / r.p[1]) : null; });
+  const X = g.b ? div(sub(P(N), K(g.b)), K(g.a)) : g.a === 1 ? P(N) : div(P(N), K(g.a));
+  body = mul(setV(body, v, X), mul(K(N / g.a), P(N - 1))); const G = oneFraction(body, t) || simp(body);
+  const rt = N === 2 ? fn('sqrt', g.node) : pow(g.node, div(K(1), K(N)));
+  return change(n, v, ctx, t, G, 'Substitution to remove the root', [`${t} = ${show(rt)}, so ${v} = ${show(X)} and d${v} = ${show(mul(K(N / g.a), P(N - 1)))} d${t}`], F => setV(F, t, rt));
+}
+// sinh, cosh and their relatives through e^x
+function hyper(n, v, ctx){
+  if (!anyNode(n, q => q.type === 'FunctionNode' && /^(sinh|cosh|tanh|coth|sech|csch)$/.test(q.name) && hasV(q, v))) return null;
+  const E = g => pow(SY('e'), g), M = {sinh: g => div(sub(E(g), E(neg(g))), K(2)), cosh: g => div(add(E(g), E(neg(g))), K(2))}, S = M.sinh, C = M.cosh; Object.assign(M, {tanh: g => div(S(g), C(g)), coth: g => div(C(g), S(g)), sech: g => div(K(1), C(g)), csch: g => div(K(1), S(g))});
+  const G = swap(n, q => q.type === 'FunctionNode' && M[q.name] ? M[q.name](q.args[0]) : null), H = expand(G);
+  let R = null; for (const z of [H, G]) try { R = expSub(z, v, ctx) || integ(clean(z), v, {...ctx, d: ctx.d + 1}); if (R) break; } catch (e){}
+  return R && {F: R.F, steps: [S1('Write the hyperbolic functions with e^' + v, `${INT} ${show(n)} d${v}`, 'sinh u = (e^u − e^(−u))/2, cosh u = (e^u + e^(−u))/2', `= ${INT} ${show(clean(H))} d${v}`)].concat(R.steps)};
+}
+// √(a² − x²), √(a² + x²), √(x² − a²), after completing the square
+const doubleOut = n => { const go = q => { if (q.type === 'FunctionNode' && ['sin', 'cos'].includes(q.name)){ const c = poly(unwrap(q.args[0]), 'θ'); if (c && c.length === 2 && !c[0] && Number.isInteger(c[1]) && Math.abs(c[1]) > 1){ const h = Math.abs(c[1]), s = Math.sign(c[1]), A = k => k === 1 ? SY('θ') : mul(K(k), SY('θ')), a = Math.floor(h / 2), b = h - a, S = k => go(fn('sin', A(k))), C = k => go(fn('cos', A(k)));
+    return q.name === 'sin' ? (r => s < 0 ? neg(r) : r)(add(mul(S(a), C(b)), mul(C(a), S(b)))) : sub(mul(C(a), C(b)), mul(S(a), S(b))); } } return q.map(go); }; return go(n); };
+function trigSub(n, v, ctx){
+  let q0 = null, ok = true; n.traverse(q => { const r = rootOf(q); if (r && hasV(r.q, v)){ const c = poly(r.q, v); if (!c || c.length !== 3 || (q0 && c.some((z, i) => Math.abs(z - q0[i]) > 1e-12))) ok = false; else q0 = c; } }); if (!q0 || !ok || v === 'θ') return null;
+  const [C, B, A2] = q0, h = B / (2 * A2), k = Math.abs(A2), D = (C - B * B / (4 * A2)) / k, a = Math.sqrt(Math.abs(D)); if (a < 1e-9) return null;
+  const kind = A2 < 0 ? (D > 0 ? 'sin' : null) : D > 0 ? 'tan' : 'sec'; if (!kind) return null;
+  const th = SY('θ'), f = x => fn(x, th), sk = Math.sqrt(k), X = h ? add(SY(v), K(h)) : SY(v), root = {sin: 'cos', tan: 'sec', sec: 'tan'}[kind], R0 = mul(K(sk * a), f(root));
+  const xt = h ? sub(mul(K(a), f(kind)), K(h)) : mul(K(a), f(kind)), dx = {sin: mul(K(a), f('cos')), tan: mul(K(a), pow(f('sec'), K(2))), sec: mul(K(a), mul(f('sec'), f('tan')))}[kind];
+  const T = mul(setV(swap(n, q => { const r = rootOf(q); return r && hasV(r.q, v) ? (r.p > 0 ? pow(R0, K(r.p)) : div(K(1), pow(R0, K(-r.p)))) : null; }), v, xt), dx);
+  // one product of sines and cosines at a time
+  const G = h ? expand(T) : T, rt = fn('sqrt', kind === 'sin' ? sub(K(a * a), pow(X, K(2))) : kind === 'tan' ? add(pow(X, K(2)), K(a * a)) : sub(pow(X, K(2)), K(a * a)));
+  const parts = flatten(G), Rs = parts.map(p => ({s: p.s, r: atomInt(clean(p.node), 'θ') || sinCosInt(p.node, 'θ', {...ctx, d: ctx.d + 1}) || integ(clean(p.node), 'θ', {...ctx, d: ctx.d + 1, rw: 0})}));
+  const Ft = Rs.map(q => q.s < 0 ? neg(q.r.F) : q.r.F).reduce((x, y) => add(x, y)), over = (x, y) => div(x, y), Ka = K(a);
+  const MAP = {sin: {sin: over(X, Ka), cos: over(rt, Ka), tan: over(X, rt), sec: over(Ka, rt), csc: over(Ka, X), cot: over(rt, X)}, tan: {tan: over(X, Ka), sec: over(rt, Ka), cos: over(Ka, rt), sin: over(X, rt), csc: over(rt, X), cot: over(Ka, X)}, sec: {sec: over(X, Ka), tan: over(rt, Ka), cos: over(Ka, X), sin: over(rt, X), csc: over(X, rt), cot: over(Ka, rt)}}[kind];
+  const ang = kind === 'sin' ? fn('asin', over(X, Ka)) : kind === 'tan' ? fn('atan', over(X, Ka)) : fn('acos', over(Ka, abs(X)));
+  let F = swap(doubleOut(Ft), q => q.type === 'FunctionNode' && MAP[q.name] && (L => L && L.a === 1 && !L.b)(linArg(q.args[0], 'θ')) ? MAP[q.name] : null); F = simp(setV(F, 'θ', ang)); if (hasV(F, 'θ')) return null;
+  const sq = {sin: '1 − sin²θ = cos²θ', tan: '1 + tan²θ = sec²θ', sec: 'sec²θ − 1 = tan²θ'}[kind], qn = polyNode(q0, v);
+  return {F, steps: [S1('Trigonometric substitution', `${INT} ${show(n)} d${v}`, h ? `complete the square: ${show(qn)} = ${k === 1 ? '' : fnum(k)}(${kind === 'sin' ? `${fnum(a * a)} − (${show(X)})²` : `(${show(X)})² ${kind === 'tan' ? '+' : '−'} ${fnum(a * a)}`})` : '', `${show(X)} = ${a === 1 ? '' : fnum(a) + ' '}${kind} θ, and ${sq}, so √(${show(qn)}) = ${show(R0)}`, `d${v} = ${show(dx)} dθ`, `= ${INT} ${show(clean(T))} dθ`)].concat(Rs.flatMap(q => q.r.steps), [S1('Back to ' + v, `from the right triangle: ${kind} θ = ${show(MAP[kind])}, ${root} θ = ${show(MAP[root])}, θ = ${show(ang)}`, `= ${show(F)}`)])};
+}
+// t = tan(x/2), for fractions in sin and cos
+function halfTan(n, v, ctx){
+  let g = null, ok = true; n.traverse(q => { if (q.type === 'FunctionNode' && ['sin', 'cos', 'tan', 'sec', 'csc', 'cot'].includes(q.name)){ const L = linArg(q.args[0], v); if (!L || !L.a || (g && show(g.node) !== show(L.node))) ok = false; else g = L; } }); if (!g || !ok) return null;
+  const t = fresh(v), T = SY(t), q1 = add(K(1), pow(T, K(2))), S = div(mul(K(2), T), q1), C = div(sub(K(1), pow(T, K(2))), q1), M = {sin: S, cos: C, tan: div(S, C), cot: div(C, S), sec: div(K(1), C), csc: div(K(1), S)};
+  const body = swap(n, q => q.type === 'FunctionNode' && M[q.name] ? M[q.name] : null); if (hasV(body, v)) return null; const G = oneFraction(mul(body, div(K(2 / g.a), q1)), t); if (!G) return null;
+  return change(n, v, ctx, t, G, 'Half-angle substitution', [`${t} = tan((${show(g.node)})/2): sin = 2${t}/(1 + ${t}²), cos = (1 − ${t}²)/(1 + ${t}²), d(${show(g.node)}) = 2 d${t}/(1 + ${t}²)`], F => setV(F, t, fn('tan', div(g.node, K(2)))));
+}
+/* When no rule here applies, the computer algebra system (nerdamer) may still know the answer: it is shown without steps, and checked. */
+const ner = () => { if (!NODE) return root.nerdamer; try { return require('../vendor/nerdamer.min.js'); } catch (e){ return null; } };
+function algebra(f, v){
+  const N = ner(); if (!N) return null; let s; try { s = N(`integrate(${rename(f, 'ln', 'log').toString({parenthesis: 'auto'}).replace(/\s/g, '')},${v})`).toString(); } catch (e){ return null; }
+  if (/integrate|\bi\b/.test(s)) return null; let F; try { F = rename(math.parse(s), 'log', 'ln'); } catch (e){ return null; }
+  if (!check(F, f, v)) return null;
+  return {F, steps: [S1('Found by computer algebra', `the rules here do not reach this one, so there are no steps for it: the algebra system gives the antiderivative, and differentiating it gives ${show(f)} back`)]};
 }
 
 /* ---------- e^(ax)·sin(bx) and e^(ax)·cos(bx): by parts twice, then solve for the integral ---------- */
@@ -580,7 +773,7 @@ function expTrig(n, v){
   return {F: F1, steps: [
     S1('By parts twice', `${INT} ${show(n)} d${v}`, `round 1: u = e^(${show(E.node)}), dv = ${T.name}(${show(T.arg.node)}) d${v}  ⇒  du = ${fnum(a)}e^(${show(E.node)}) d${v}, v = ${sn ? '−cos' : 'sin'}(${show(T.arg.node)})/${fnum(b)}`),
     S1('The same integral returns', `I = ${INT} ${E1} ${T.name}(${tx}) d${v},  J = ${INT} ${E1} ${other}(${tx}) d${v}`, `round 1 gives I = ${sn ? '−' : ''}${E1} ${other}(${tx})/${B} ${sn ? '+' : '−'} (${fnum(a)}/${B}) J`, `round 2 gives J = ${sn ? '' : '−'}${E1} ${T.name}(${tx})/${B} ${sn ? '−' : '+'} (${fnum(a)}/${B}) I`),
-    S1('Solve for I', `putting the two together: I = ${E1} (${fnum(a)} ${T.name}(${tx}) ${(sn ? -b : b) >= 0 ? '+' : '−'} ${fnum(Math.abs(b))} ${other}(${tx}))/${fnum(D)}`, `${c === 1 ? '' : `with the constant ${fnum(c)}: `}= <b>${showF(F1)}</b>`)]};
+    S1('Solve for I', `putting the two together: I = ${E1} (${fnum(a)} ${T.name}(${tx}) ${(sn ? -b : b) >= 0 ? '+' : '−'} ${fnum(Math.abs(b))} ${other}(${tx}))/${fnum(D)}`, `${c === 1 ? '' : `with the constant ${fnum(c)}: `}= <b>${show(F1)}</b>`)]};
 }
 
 /* ---------- integration by parts ---------- */
@@ -588,19 +781,20 @@ const LIATE = (n, v) => {
   n = unwrap(n);
   if (n.type === 'FunctionNode'){ if (['ln', 'log'].includes(n.name)) return 1; if (['asin', 'acos', 'atan'].includes(n.name)) return 1; return 4; }
   if (n.type === 'SymbolNode') return 2;
-  if (n.type === 'OperatorNode' && n.fn === 'pow'){ const b = unwrap(n.args[0]); if (b.type === 'FunctionNode' && b.name === 'ln') return 1; if ((b.type === 'SymbolNode' && b.name === 'e') || !hasV(b, v || 'x')) return 4; return hasV(unwrap(n.args[1]), v || 'x') ? 3 : 2; }
+  if (n.type === 'OperatorNode' && n.fn === 'pow'){ const b = unwrap(n.args[0]); if (b.type === 'FunctionNode' && ['ln', 'asin', 'acos', 'atan'].includes(b.name) && numOf(n.args[1]) > 0) return 1; if ((b.type === 'SymbolNode' && b.name === 'e') || !hasV(b, v || 'x')) return 4; return hasV(unwrap(n.args[1]), v || 'x') ? 3 : 2; }
   if (n.type === 'OperatorNode' && (n.fn === 'multiply' || n.fn === 'divide')) return 2;
   return 5;
 };
 function byParts(n, v, ctx){
   if (ctx.d > 5) return null;
-  const F = factorsOf(n);
+  // a denominator joins the product: ln²x/x³ = ln²x · x^(−3)
+  const F = factorsOf(n).flatMap(q => q.type === 'OperatorNode' && q.fn === 'divide' ? factorsOf(q.args[0]).filter(z => numOf(z) !== 1).concat(factorsOf(q.args[1]).map(d => d.type === 'OperatorNode' && d.fn === 'pow' ? pow(d.args[0], numOf(d.args[1]) != null ? K(-numOf(d.args[1])) : neg(d.args[1])) : pow(d, K(-1)))) : [q]);
   let u = null, dv = null;
   if (F.length >= 2){
     const sorted = F.slice().sort((a, b) => LIATE(a, v) - LIATE(b, v));
     u = sorted[0]; dv = F.filter(f => f !== u).reduce((a, b) => mul(a, b));
     if (LIATE(u, v) === 5 && LIATE(sorted[sorted.length - 1], v) === 5) return null;
-  } else if (F.length === 1 && (F[0].type === 'FunctionNode' || (F[0].type === 'OperatorNode' && F[0].fn === 'pow' && unwrap(F[0].args[0]).name === 'ln'))){ u = F[0]; dv = K(1); }
+  } else if (F.length === 1 && (F[0].type === 'FunctionNode' || (F[0].type === 'OperatorNode' && F[0].fn === 'pow' && ['ln', 'asin', 'acos', 'atan'].includes(unwrap(F[0].args[0]).name)))){ u = F[0]; dv = K(1); }
   else return null;
   let du; try { du = deriv(u, v); } catch (e){ return null; }
   let R1; try { R1 = integ(dv, v, {...ctx, d: ctx.d + 1, rw: ctx.rw}); } catch (e){ return null; }
@@ -610,23 +804,61 @@ function byParts(n, v, ctx){
   const c = (() => { const a = evalu(rest, v, 0.731), b = evalu(n, v, 0.731), a2 = evalu(rest, v, 1.317), b2 = evalu(n, v, 1.317); if (!isFinite(a) || !isFinite(b) || !isFinite(a2) || !isFinite(b2) || Math.abs(b) < 1e-12 || Math.abs(b2) < 1e-12) return null; const k1 = a / b, k2 = a2 / b2; return Math.abs(k1 - k2) < 1e-9 ? k1 : null; })();
   if (c != null && Math.abs(1 + c) > 1e-9){
     const F1 = div(mul(u, vn), K(1 + c));
-    return {F: F1, steps: [S1('By parts: ∫ u dv = uv − ∫ v du', `${INT} ${show(n)} d${v}`, `take u = ${show(u)}, dv = ${show(dv)} d${v}, so du = ${show(du)} d${v} and v = ${show(vn)}`, `= ${show(mul(u, vn))} − ${INT} ${show(rest)} d${v}`), S1('The same integral comes back', `the new integral is ${fnum(c)} times the one we started with, so`, `I = ${show(mul(u, vn))} − (${fnum(c)})I  ⇒  I = ${showF(F1)}`)]};
+    return {F: F1, steps: [S1('By parts: ∫ u dv = uv − ∫ v du', `${INT} ${show(n)} d${v}`, `take u = ${show(u)}, dv = ${show(dv)} d${v}, so du = ${show(du)} d${v} and v = ${show(vn)}`, `= ${show(mul(u, vn))} − ${INT} ${show(rest)} d${v}`), S1('The same integral comes back', `the new integral is ${fnum(c)} times the one we started with, so`, `I = ${show(mul(u, vn))} − (${fnum(c)})I  ⇒  I = ${show(F1)}`)]};
   }
   let R2; try { R2 = integ(rest, v, {...ctx, d: ctx.d + 1, rw: ctx.rw}); } catch (e){ return null; }
   const F1 = sub(mul(u, vn), R2.F);
   return {F: F1, steps: [S1('By parts: ∫ u dv = uv − ∫ v du', `${INT} ${show(n)} d${v}`, `take u = ${show(u)}, dv = ${show(dv)} d${v}`, `then du = ${show(du)} d${v} and v = ${show(vn)}`, `= ${show(mul(u, vn))} − ${INT} ${show(rest)} d${v}`)].concat(R2.steps)};
 }
 
+// x·e^x/(x + 1)²: the power of the linear factor is dv
+function byPartsPower(n, v, ctx){
+  if (ctx.d > 3 || n.type !== 'OperatorNode' || n.fn !== 'divide') return null; const g = powerOf(n.args[1], v); if (!g) return null;
+  const u = simp(unwrap(n.args[0])), vn = div(K(1 / (g.a * (1 - g.k))), pow(g.node, K(g.k - 1))), du = deriv(u, v), top = du; let q = null;
+  // u′ must hold the factor, so that it cancels
+  const w = factorsOf(simp(math.simplify(show2(top)))).find(z => show(z) === show(g.node)); const cu = w ? factorsOf(simp(math.simplify(show2(top)))).filter(z => z !== w).reduce((a, b) => mul(a, b), K(1)) : (() => { const E = anyNode(top, z => z.type === 'OperatorNode' && z.fn === 'pow' && isE(unwrap(z.args[0]))); if (!E) return null; const r0 = simp(div(top, E)), P0 = poly(r0, v); if (!P0) return null; const [Q, R] = pDiv(P0, [g.b, g.a]); return R.every(z => Math.abs(z) < 1e-9) ? mul(polyNode(Q, v), E) : null; })();
+  if (!cu) return null; const rest = clean(g.k === 2 ? mul(K(1 / (g.a * (1 - g.k))), cu) : div(mul(K(1 / (g.a * (1 - g.k))), cu), pow(g.node, K(g.k - 2)))); q = integ(rest, v, {...ctx, d: ctx.d + 1});
+  return {F: sub(mul(u, vn), q.F), steps: [S1('By parts: ∫ u dv = uv − ∫ v du', `${INT} ${show(n)} d${v}`, `take u = ${show(u)}, dv = d${v}/(${show(g.node)})^${g.k}`, `then du = ${show(du)} d${v} and v = ${show(vn)}`, `= ${show(mul(u, vn))} − ${INT} ${show(rest)} d${v}`)].concat(q.steps)};
+}
+const show2 = n => n.toString({parenthesis: 'auto'});
+const powerOf = (d, v) => { d = unwrap(d); if (d.type !== 'OperatorNode' || d.fn !== 'pow') return null; const k = numOf(d.args[1]), L = linArg(d.args[0], v); return k > 1 && Number.isInteger(k) && L && L.a ? {...L, k} : null; };
+
+/* One product, one of each factor: e^x·e^(−2x)·x²/x → x·e^(−x). Functions of plain numbers become their value (cos π = −1).
+   trig: sec, csc, tan and cot are first written with sin and cos, so that they cancel. */
+function gather(n0, trig){
+  const LET = q => anyNode(q, z => z.type === 'SymbolNode' && z.name !== 'e' && z.name !== 'pi' && !SPEC[z.name] && !FUN.has(z.name));
+  const lead = q => stripNeg(q) !== q;
+  const go = n => { n = unwrap(n); if (n.type === 'ConstantNode' || n.type === 'SymbolNode') return n;
+    if (n.type === 'FunctionNode'){ const m = new math.FunctionNode(SY(n.name), n.args.map(go)); if (n.name === 'ln'){ let u = unwrap(m.args[0]); if (u.type === 'FunctionNode' && u.name === 'abs') u = unwrap(u.args[0]); if (u.type === 'OperatorNode' && u.fn === 'pow' && isE(unwrap(u.args[0]))) return go(u.args[1]); } if (!LET(m)){ const x = evalu(m), r = isFinite(x) && rat(x); if (Math.abs(x) < 1e-13) return K(0); if (r && Math.abs(r[1]) <= 12 && Math.abs(x) < 1e6) return K(r[0] / r[1]); if (/^(sin|cos|tan)$/.test(n.name)){ const q = rat(x * x); if (q && q[1] <= 4 && Math.abs(q[0] / q[1] - x * x) < 1e-12) return K(x); } } return m; }
+    if (n.fn === 'add' || n.fn === 'subtract'){ const A = go(n.args[0]), B = go(n.args[1]), a = numOf(A), b = numOf(B), g = n.fn === 'add' ? 1 : -1; if (a != null && b != null) return K(a + g * b); if (b === 0) return A; if (a === 0) return g > 0 ? B : neg(B); const sB = lead(B); return g > 0 === !sB ? add(A, sB ? stripNeg(B) : B) : sub(A, sB ? stripNeg(B) : B); }
+    let c = 1, ex = null, ok = true; const L = [], hit = (b, k) => { const nb = numOf(b); if (nb != null && Number.isInteger(k)){ c *= Math.pow(nb, k); return; } const key = raw(b), o = L.find(z => z.key === key); if (o) o.k += k; else L.push({key, b, k}); };
+    const put = (q, k) => { q = unwrap(q); const x = numOf(q); if (x != null && (Number.isInteger(k) || x > 0 && Math.abs(Math.pow(x, k) - Math.round(Math.pow(x, k))) < 1e-12)){ c *= Math.pow(x, k); return; }
+      if (q.type === 'OperatorNode'){ if (q.fn === 'unaryMinus' && Number.isInteger(k)){ if (k % 2) c = -c; return put(q.args[0], k); } if (q.fn === 'multiply' && Number.isInteger(k)) return q.args.forEach(a => put(a, k)); if (q.fn === 'divide' && Number.isInteger(k)){ put(q.args[0], k); return put(q.args[1], -k); }
+        if (q.fn === 'pow'){ if (isE(unwrap(q.args[0]))){ const t = k === 1 ? q.args[1] : mul(K(k), q.args[1]); ex = ex ? add(ex, t) : t; return; } const e = numOf(q.args[1]); if (e != null && (Number.isInteger(e) || Number.isInteger(k))) return (Number.isInteger(e) && e % 2 === 0 && !Number.isInteger(k)) ? hit(go(q), k) : put(q.args[0], e * k); const b = go(q.args[0]), w = go(q.args[1]); return hit(pow(b, w), k); } }
+      if (isE(q)){ ex = ex ? add(ex, K(k)) : K(k); return; }
+      if (q.type === 'FunctionNode' && q.name === 'sqrt' && Number.isInteger(k)) return put(q.args[0], k / 2);
+      if (trig && q.type === 'FunctionNode' && {sec: 1, csc: 1, tan: 1, cot: 1}[q.name]){ const a = go(q.args[0]), S = fn('sin', a), C = fn('cos', a); ({sec: [[C, -1]], csc: [[S, -1]], tan: [[S, 1], [C, -1]], cot: [[C, 1], [S, -1]]})[q.name].forEach(([b, e]) => hit(b, e * k)); return; }
+      const g = go(q); if (g.type === 'FunctionNode' || g.type === 'SymbolNode' || (g.type === 'OperatorNode' && (g.fn === 'add' || g.fn === 'subtract'))) return hit(g, k); if (raw(g) === raw(q)) return hit(g, k); put(g, k); };
+    put(n, 1); if (c === 0) return K(0); const up = [], dn = [], w = (b, k) => k === 1 ? b : k === .5 ? fn('sqrt', b) : pow(b, K(k)), rk = o => o.b.type === 'SymbolNode' ? 0 : 1; let q = rat(c); if (!q || q[1] > 1e4) q = [c, 1];
+    // −1/(a − b) is 1/(b − a)
+    if (c < 0){ const o = L.find(z => z.k === -1 && z.b.type === 'OperatorNode' && z.b.fn === 'subtract'); if (o){ o.b = sub(o.b.args[1], o.b.args[0]); q = [-q[0], q[1]]; } }
+    L.sort((a, b) => rk(a) - rk(b)); L.forEach(o => { if (Math.abs(o.k) < 1e-12) return; (o.k > 0 ? up : dn).push(w(o.b, Math.abs(o.k))); });
+    if (ex){ const L2 = [clean(ex), simp(ex), ex].map(z => gather(z)).sort((a, b) => raw(a).length - raw(b).length)[0]; if (numOf(L2) !== 0){ if (numOf(L2) === -1) dn.push(SY('e')); else up.splice(up.filter(z => !(z.type === 'FunctionNode')).length, 0, numOf(L2) === 1 ? SY('e') : pow(SY('e'), L2)); } }
+    const a = Math.abs(q[0]); if (a !== 1 || !up.length) up.unshift(K(a)); if (q[1] !== 1) dn.unshift(K(q[1])); const P = Z => Z.reduce((x, y) => mul(x, y)); let R = P(up); if (dn.length) R = div(R, P(dn)); return q[0] < 0 ? neg(R) : R; };
+  return go(n0);
+}
+const FUN = new Set(['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'ln', 'log', 'sqrt', 'abs', 'atan', 'asin', 'acos', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'erf', 'cbrt', 'exp']);
+
 /* ---------- the public calls ---------- */
 // an antiderivative of src in v, with its working; throws a plain-language error when the rules cannot do it
 CI.antiderivative = (src, v) => {
   v = v && /^[A-Za-z_]\w*$/.test(String(v)) ? String(v) : 'x';
-  const f = parse(src, v);
+  const f = src && src.type ? src : parse(src, v);
   let R;
-  try { R = integ(f, v, {d: 0, rw: 0}); }
-  catch (e){ if (e.unknown) throw new Error(e.message.replace(/^\(|\)$/g, '')); throw e; }
+  try { R = integ(f, v, {d: 0, rw: 0}); if (!check(R.F, f, v)) R = algebra(f, v) || R; }
+  catch (e){ R = algebra(f, v); if (!R) throw e.unknown ? new Error(e.message.replace(/^\(|\)$/g, '')) : e; }
   let F = R.F;
-  try { const s = simp(F); if (check(s, f, v)) F = s; } catch (e){}
+  for (const z of [() => simp(F), () => gather(F), () => gather(simp(F)), () => gather(clean(F))]) try { const s = z(); if (raw(s).length <= raw(F).length && check(s, f, v)) F = s; } catch (e){}
   if (!check(F, f, v)) throw new Error(`The rules found ${show(F)}, but differentiating that does not give ${show(f)} again, so it is not shown as an answer.`);
   const steps = [S1('The integral', `${INT} ${show(f)} d${v}`)].concat(R.steps, [S1('Answer', `${INT} ${show(f)} d${v} = <b>${show(F)} + C</b>`), S1('Check by differentiating', `d/d${v} (${show(F)}) = ${show(deriv(F, v))} = ${show(f)} ✓`)]);
   return {F, text: showF(F), html: show(F), steps, integrand: show(f)};
@@ -674,6 +906,9 @@ CI.numeric = (src, v, a, b, n, method) => {
   ]};
 };
 const subn = n => String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[+d] || d).join('');
+
+// the building blocks, for the differential equations and the multiple integrals (js/calcmore.js)
+CI.kit = {math, gather, K, SY, add, mul, div, pow, neg, sub, fn, abs, numOf, simp, hasV, show, showF, evalu, parse, deriv, subst, clean, expand, flatten, factorsOf, poly, roots, linsolve, linArg, unwrap, setV, swap, anyNode, fnum, rat, KN, S1, polyNode, quotient, natLog, gaussL, algebra, check, isE, pMul, pDiv, pAdd, snap, oneFraction, anti: CI.antiderivative, adsimpson};
 
 root.EC = root.EC || {};
 root.EC.calcint = CI;

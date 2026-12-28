@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 const {$, esc} = EC, G = EC.practgen, SH = EC.sheets, sub = EC.sheet.sub, root = $('#v-practice');
-const NAMES = {elec: 'Circuits', ecalc: 'Electrical', mech: 'Machine design', materials: 'Materials', mecha: 'Mechatronics', linalg: 'Linear algebra'}, KEYS = Object.keys(NAMES);
+const NAMES = {elec: 'Circuits', ecalc: 'Electrical', mech: 'Machine design', materials: 'Materials', mecha: 'Mechatronics', linalg: 'Linear algebra', calculus: 'Calculus'}, KEYS = Object.keys(NAMES);
 let st = EC.store.get('practice', null); if (!st || typeof st !== 'object') st = {}; st = Object.assign({app: 'elec', top: '', item: '', score: {}, seed: 0}, st);
 let q = null, it = null, state = 'ask'; // ask → right | wrong | shown
 const save = () => EC.store.set('practice', st), topics = a => a === 'elec' ? [['circ', 'Circuits']] : Object.entries(SH[a].P).map(([k, t]) => [k, t.name]);
