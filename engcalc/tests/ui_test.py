@@ -662,6 +662,13 @@ def screens(browser, base):
       try { E('trapz(x^2, x, 0, 1)'); bad.push('missing n'); } catch (e){ if (!/number of parts/.test(e.message)) bad.push(e.message); }
       E('Rk = 4'); if (E('integ(Rk*x, x)') !== '2*x^2') bad.push('variable: ' + E('integ(Rk*x, x)')); EC.scope.delete('Rk'); return bad; }""")
     check('calc: sums and antiderivatives typed in', not bad, str(bad)); pg.evaluate("EC.go('calc')")
+    # links from the calculator to the screens that print the working
+    pg.fill('#cinp', 'integ(t*sin(t), t)'); pg.press('#cinp', 'Enter'); pg.locator('#hist [data-go]').last.click()
+    check('calc: “the steps” opens the same integral', pg.input_value('#sif') == 'x * sin(x)' and 'cos(x)' in pg.inner_text('#siout'), pg.input_value('#sif') + ' ' + pg.inner_text('#siout'))
+    pg.click('#v-solve [data-tab=sys]'); pg.fill('#ssys', '2x+y=5\nx-y=1'); pg.click('#sgo'); pg.locator('#sout button', has_text='Cramer').click()
+    check('solve: Cramer’s rule button', pg.evaluate("/Δ₁/.test(document.querySelector('#v-linalg').textContent)"))
+    pg.evaluate("EC.go('ecalc')"); pg.get_by_text('AC in the circuit solver').click(); check('electrical: link to the AC solver', pg.get_attribute('#etabs [data-m=ac]', 'aria-selected') == 'true')
+    pg.evaluate("EC.go('calc')")
     # log is base 10, ln is natural, and calculus keeps the natural log inside
     bad = pg.evaluate("""() => { const E = EC.evaluate, L2 = Math.LN2, bad = [], near = (q, w) => { let r; try { r = E(q); } catch (e){ return bad.push(q + ': ' + e.message); } if (!(Math.abs(r - w) < 1e-9 * (1 + Math.abs(w)))) bad.push(q + ' = ' + r + ', not ' + w); };
       near('log(100)', 2); near('ln(e^3)', 3); near('log(8, 2)', 3); near('deriv(2^x, x, 1)', 2 * L2); near('deriv(ln(x), x, 2)', .5); near('deriv(log(x), x, 2)', .5 / Math.LN10); near('deriv(x^x, x, 2)', 4 * (L2 + 1)); near('deriv(log(x, 2), x, 2)', .5 / L2); near('deriv(log10(x), x, 2)', .5 / Math.LN10); near('deriv(x*ln(x), x, 3)', Math.log(3) + 1);

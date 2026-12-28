@@ -271,6 +271,9 @@ function makeFns(){
     if (args.length < 4){
       if (!EC.calcint) throw new Error('integ(f, x): the calculus engine is not loaded.');
       const r = EC.calcint.antiderivative(args[0].toString(), v);
+      // the same integral in x, for the Solve card; null when x is already used as a constant in it
+      const names = new Set(); args[0].traverse(n => { if (n.isSymbolNode) names.add(n.name); });
+      r.src = v !== 'x' && names.has('x') ? null : args[0].transform(n => n.isSymbolNode && n.name === v ? new R.SymbolNode('x') : n).toString();
       EC.lastIntegral = r;
       return r.text;
     }

@@ -62,6 +62,7 @@ a = run('md.xsep', {Pi: 20000, Cb: 1, Cj: 3, P: 20000}); near(a.Ps, 80000 / 3, '
   ok(r1.ans.same === 'yes', 'Y → Δ agrees at the terminals');
   const back = dy.run({dir: 'Δ → Y', rab: r1.ans.z1r, xab: r1.ans.z1x, rbc: r1.ans.z2r, xbc: r1.ans.z2x, rca: r1.ans.z3r, xca: r1.ans.z3x});
   ok(back.ans.same === 'yes', 'converting back agrees again'); near(back.ans.z1r, 10, 'round trip returns Z₁ real part'); near(back.ans.z1x, 20, 'round trip returns Z₁ reactance');
+  ok(/Δ side, a to b/.test(JSON.stringify(r1.steps)), 'Y → Δ names the terminals it checks');
   const throws = v => { try { dy.run(v); ok(false, 'should be refused'); } catch (e){ ok(e.message.length > 10 && !/undefined|Cannot read/.test(e.message), 'refused: ' + e.message); } };
   throws({dir: 'Δ → Y', rab: 1, xab: 1});
   throws({dir: 'Y → Δ', rab: 0, xab: 0, rbc: 1, xbc: 1, rca: 1, xca: 1});

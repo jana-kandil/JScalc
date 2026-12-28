@@ -52,7 +52,10 @@ function vars(){ const L = [...EC.scope].filter(([k]) => /^\w+$/.test(k)); $('#c
 <div class="cvf">${LINKS.map(([t, app, tab]) => `<button class="btn sm" data-go="${app}"${tab ? ` data-tab="${esc(tab)}"` : ''}>${esc(t)} →</button>`).join('')}</div>`; }
 // the screens where each kind of working is printed, so nothing has to be hunted for
 const LINKS = [['Integral and sum steps', 'solve', '#v-solve .tabs [data-tab=calc]'], ['Matrices, Gauss–Jordan, Cramer, vectors', 'linalg', '#latabs [data-t=sys]'], ['Materials', 'materials', ''], ['AC and impedance', 'ecalc', '#ectabs [data-t=ac]']];
-const goTab = el => { const app = el.dataset.go; EC.go(app); const sel = el.dataset.tab; if (sel){ const b = document.querySelector(sel); if (b) b.click(); } EC.kb.hide(); };
+const goTab = el => { const app = el.dataset.go; EC.go(app); const sel = el.dataset.tab; if (sel){ const b = document.querySelector(sel); if (b) b.click(); }
+  // an integral from the history opens with its own working, not the last one worked out there
+  const f = el.dataset.f, box = f && document.getElementById('sif'); if (box){ box.value = f; document.getElementById('sigo').click(); box.closest('.card').scrollIntoView({block: 'start'}); }
+  EC.kb.hide(); };
 $('#cvars').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g){ goTab(g); return; } const a = e.target.closest('[data-ins]'), d = e.target.closest('[data-vd]'); if (a){ const s = inp.selectionStart ?? inp.value.length; inp.value = inp.value.slice(0, s) + a.dataset.ins + inp.value.slice(s); inp.focus(); inp.setSelectionRange(s + a.dataset.ins.length, s + a.dataset.ins.length); inp.dispatchEvent(new Event('input')); } else if (d){ const k = d.dataset.vd, old = EC.scope.get(k); EC.scope.delete(k); vars(); EC.toast(k + ' removed', 'Undo', () => { EC.scope.set(k, old); vars(); }); } });
 $('#cvars').addEventListener('toggle', vars);
 function render(){
@@ -60,7 +63,7 @@ function render(){
     hist.innerHTML = `<div class="empty">${EX.map(e => `<code data-ex="${esc(e)}" role="button" tabindex="0">${esc(e)}</code>`).join('')}</div>`;
     return;
   }
-  hist.innerHTML = H.map((h, i) => `<div class="h ${h.err ? 'e' : ''}"><div class="q" data-q="${i}" role="button" tabindex="0" title="Edit this again">${esc(h.q)}</div><div class="a" data-a="${i}" role="button" tabindex="0" title="Insert this answer">${h.err ? esc(h.err) : (/^[a-z] = |^no real/.test(h.a) ? '' : '= ') + esc(h.a)}</div>${h.x && h.x.length ? `<div class="x">${h.x.map(([k, val]) => k && k.go ? `<button class="btn sm" data-go="${k.go}" data-tab="${esc(k.tab || '')}" title="Open where this working is printed">${esc(k.label)} →</button>` : `<span>${k ? esc(k) + ' ' : '= '}<b>${esc(val)}</b></span>`).join('')}</div>` : ''}</div>`).join('');
+  hist.innerHTML = H.map((h, i) => `<div class="h ${h.err ? 'e' : ''}"><div class="q" data-q="${i}" role="button" tabindex="0" title="Edit this again">${esc(h.q)}</div><div class="a" data-a="${i}" role="button" tabindex="0" title="Insert this answer">${h.err ? esc(h.err) : (/^[a-z] = |^no real/.test(h.a) ? '' : '= ') + esc(h.a)}</div>${h.x && h.x.length ? `<div class="x">${h.x.map(([k, val]) => k && k.go ? `<button class="btn sm" data-go="${k.go}" data-tab="${esc(k.tab || '')}"${k.f ? ` data-f="${esc(k.f)}"` : ''} title="Open where this working is printed">${esc(k.label)} →</button>` : `<span>${k ? esc(k) + ' ' : '= '}<b>${esc(val)}</b></span>`).join('')}</div>` : ''}</div>`).join('');
   hist.scrollTop = hist.scrollHeight;
 }
 function run(){
@@ -82,7 +85,7 @@ function run(){
         [/^Divide first/, 'polynomial division'], [/^Exponential rule/, 'exponential'], [/^Logarithm rule/, 'logarithm'], [/^Square root rule/, 'square root'],
         [/^Split into terms/, 'term by term'], [/^Multiply out/, 'expand the brackets'], [/^Solve for I/, 'solve for I'], [/^The same integral/, 'the integral returns']];
       const rules = g.steps.map(t => t[0]).filter(t => !/^(The integral|Answer|Check)/.test(t)).map(t => (SHORT.find(([re]) => re.test(t)) || [, t])[1]).filter((t, i, A) => t !== A[i - 1]);
-      item.x = (item.x || []).concat([['by', rules.join(' → ') || 'standard form'], ['check', 'd/dx = ' + g.integrand + ' ✓'], [{go: 'solve', tab: '#v-solve .tabs [data-tab=calc]', label: 'the steps'}, '']]);
+      item.x = (item.x || []).concat([['by', rules.join(' → ') || 'standard form'], ['check', 'd/dx = ' + g.integrand + ' ✓']], g.src ? [[{go: 'solve', tab: '#v-solve .tabs [data-tab=calc]', label: 'the steps', f: g.src}, '']] : []);
     }
     if (typeof r === 'number' && isFinite(r)){
       const ex = fmt.sym(r) || fmt.frac(r);
