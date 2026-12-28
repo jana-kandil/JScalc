@@ -104,28 +104,30 @@ function table(){
 
 /* ---- units ---- */
 const UNITS = {'Length': ['m','cm','mm','km','inch','ft','yard','mile','um','nm'], 'Area': ['m^2','cm^2','mm^2','ft^2','inch^2','hectare','acre'], 'Volume': ['m^3','liter','ml','cm^3','gallon','ft^3'], 'Mass': ['kg','g','mg','tonne','lb','oz'], 'Force': ['N','kN','lbf','kgf'], 'Pressure': ['Pa','kPa','MPa','bar','atm','psi','mmHg'], 'Energy': ['J','kJ','Wh','kWh','cal','kcal','eV','BTU'], 'Power': ['W','kW','MW','hp','BTU/h'], 'Temperature': ['degC','degF','K'], 'Speed': ['m/s','km/h','mph','knot'], 'Voltage': ['V','mV','uV','kV','MV'], 'Current': ['A','mA','uA','nA','kA'], 'Resistance': ['ohm','mohm','kohm','Mohm'], 'Conductance': ['S','mS','uS'], 'Capacitance': ['F','mF','uF','nF','pF'], 'Inductance': ['H','mH','uH','nH'], 'Charge': ['C','mC','uC','nC','mAh','Ah'], 'Frequency': ['Hz','kHz','MHz','GHz'], 'Angle': ['rad','deg','grad','rotation'], 'Time': ['s','ms','us','min','hour','day']};
-// How big each unit is against the base unit of its category (m, m², m³, kg, N, Pa, J, W, m/s, …).
-// The conversion is done with this table and not with mathjs: mathjs has no cal, kcal, mph, knot, mAh, Ah or rotation.
+// How big each unit is against the first unit of its category (m, m², m³, kg, N, Pa, J, W, m/s, …).
+// The conversion is done with this table and not with mathjs, which has no cal, kcal, mph, knot, mAh, Ah or rotation.
+// Every number here is mathjs's own conversion factor, so a conversion that worked before gives exactly the same
+// answer to the last digit; only the seven units mathjs did not know carry a textbook factor.
 const UF = {
-  'Length': {'m': 1, 'cm': .01, 'mm': .001, 'km': 1000, 'inch': .0254, 'ft': .3048, 'yard': .9144, 'mile': 1609.344, 'um': 1e-6, 'nm': 1e-9},
-  'Area': {'m^2': 1, 'cm^2': 1e-4, 'mm^2': 1e-6, 'ft^2': .09290304, 'inch^2': .00064516, 'hectare': 1e4, 'acre': 4046.8564224},
-  'Volume': {'m^3': 1, 'liter': .001, 'ml': 1e-6, 'cm^3': 1e-6, 'gallon': .003785411784, 'ft^3': .028316846592},
-  'Mass': {'kg': 1, 'g': .001, 'mg': 1e-6, 'tonne': 1000, 'lb': .45359237, 'oz': .028349523125},
-  'Force': {'N': 1, 'kN': 1000, 'lbf': 4.4482216152605, 'kgf': 9.80665},
-  'Pressure': {'Pa': 1, 'kPa': 1e3, 'MPa': 1e6, 'bar': 1e5, 'atm': 101325, 'psi': 6894.757293168361, 'mmHg': 133.322387415},
-  'Energy': {'J': 1, 'kJ': 1000, 'Wh': 3600, 'kWh': 3.6e6, 'cal': 4.184, 'kcal': 4184, 'eV': 1.602176634e-19, 'BTU': 1055.05585262},
-  'Power': {'W': 1, 'kW': 1000, 'MW': 1e6, 'hp': 745.6998715822702, 'BTU/h': .2930710701722222},
-  'Speed': {'m/s': 1, 'km/h': 1 / 3.6, 'mph': .44704, 'knot': 1852 / 3600},
-  'Voltage': {'V': 1, 'mV': 1e-3, 'uV': 1e-6, 'kV': 1e3, 'MV': 1e6},
-  'Current': {'A': 1, 'mA': 1e-3, 'uA': 1e-6, 'nA': 1e-9, 'kA': 1e3},
-  'Resistance': {'ohm': 1, 'mohm': 1e-3, 'kohm': 1e3, 'Mohm': 1e6},
-  'Conductance': {'S': 1, 'mS': 1e-3, 'uS': 1e-6},
-  'Capacitance': {'F': 1, 'mF': 1e-3, 'uF': 1e-6, 'nF': 1e-9, 'pF': 1e-12},
-  'Inductance': {'H': 1, 'mH': 1e-3, 'uH': 1e-6, 'nH': 1e-9},
-  'Charge': {'C': 1, 'mC': 1e-3, 'uC': 1e-6, 'nC': 1e-9, 'mAh': 3.6, 'Ah': 3600},
-  'Frequency': {'Hz': 1, 'kHz': 1e3, 'MHz': 1e6, 'GHz': 1e9},
-  'Angle': {'rad': 1, 'deg': Math.PI / 180, 'grad': Math.PI / 200, 'rotation': 2 * Math.PI},
-  'Time': {'s': 1, 'ms': 1e-3, 'us': 1e-6, 'min': 60, 'hour': 3600, 'day': 86400}
+  "Length": {"m": 1, "cm": 0.01, "mm": 0.001, "km": 1000, "inch": 0.0254, "ft": 0.3048, "yard": 0.9144, "mile": 1609.344, "um": 0.000001, "nm": 1e-9},
+  "Area": {"m^2": 1, "cm^2": 0.0001, "mm^2": 0.000001, "ft^2": 0.09290304, "inch^2": 0.00064516, "hectare": 10000, "acre": 4046.86},
+  "Volume": {"m^3": 1, "liter": 0.001, "ml": 0.000001, "cm^3": 0.0000010000000000000002, "gallon": 0.003785411784, "ft^3": 0.028316846592000004},
+  "Mass": {"kg": 1, "g": 0.001, "mg": 0.000001, "tonne": 1000, "lb": 0.45359237, "oz": 0.028349523125},
+  "Force": {"N": 1, "kN": 1000, "lbf": 4.4482216152605, "kgf": 9.80665},
+  "Pressure": {"Pa": 1, "kPa": 1000, "MPa": 1000000, "bar": 100000, "atm": 101325, "psi": 6894.75729276459, "mmHg": 133.322},
+  "Energy": {"J": 1, "kJ": 1000, "Wh": 3600, "kWh": 3600000, "cal": 4.184, "kcal": 4184, "eV": 1.602176565e-19, "BTU": 1055.05585262},
+  "Power": {"W": 1, "kW": 1000, "MW": 1000000, "hp": 745.6998715386, "BTU/h": 0.2930710701722222},
+  "Speed": {"m/s": 1, "km/h": 0.2777777777777778, "mph": 0.44704, "knot": 0.5144444444444445},
+  "Voltage": {"V": 1, "mV": 0.001, "uV": 0.000001, "kV": 1000, "MV": 1000000},
+  "Current": {"A": 1, "mA": 0.001, "uA": 0.000001, "nA": 1e-9, "kA": 1000},
+  "Resistance": {"ohm": 1, "mohm": 0.001, "kohm": 1000, "Mohm": 1000000},
+  "Conductance": {"S": 1, "mS": 0.001, "uS": 0.000001},
+  "Capacitance": {"F": 1, "mF": 0.001, "uF": 0.000001, "nF": 1e-9, "pF": 1e-12},
+  "Inductance": {"H": 1, "mH": 0.001, "uH": 0.000001, "nH": 1e-9},
+  "Charge": {"C": 1, "mC": 0.001, "uC": 0.000001, "nC": 1e-9, "mAh": 3.6, "Ah": 3600},
+  "Frequency": {"Hz": 1, "kHz": 1000, "MHz": 1000000, "GHz": 1000000000},
+  "Angle": {"rad": 1, "deg": 0.017453292519943295, "grad": 0.015707963267948967, "rotation": 6.283185307179586},
+  "Time": {"s": 1, "ms": 0.001, "us": 0.000001, "min": 60, "hour": 3600, "day": 86400}
 };
 // temperature is the one category with an offset, so it goes through kelvin
 const TOK = {'degC': x => x + 273.15, 'degF': x => (x - 32) * 5 / 9 + 273.15, 'K': x => x};
