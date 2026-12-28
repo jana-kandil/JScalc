@@ -1,6 +1,7 @@
 /* One screen for every family of formula calculators: a tab per topic, a problem picker, inputs, live worked solution.
    EC.sheet({app, pre, P, title, exName, hint, engine, draw}) builds it inside #v-<app> and returns {P, solveWith, item, solveItem}.
-   Field types: n number · e number with SI prefix (4.7k) · l list · le list with prefixes · p rows · t text · s:a|b select · c checkbox */
+   Field types: n number · e number with SI prefix (4.7k) · l list · le list with prefixes · p rows · t text · s:a|b select · c checkbox
+   m matrix · ma augmented matrix · mv column · mr row (a grid of cells that accept 1/2, 0.5, sqrt(2)) */
 (function(){
 'use strict';
 const {$, $$} = EC, X = EC.esolve, f = EC.mechcalc.f;
@@ -24,6 +25,15 @@ const sub = s => String(s).replace(/<code>.*?<\/code>|<[^>]*>|([\p{L}∂ℛ′])
 // one result: [key, label, unit, scale | 'e', digits, abs] → text
 const fmtV = (x, [, , u, sc, sig, abs]) => typeof x === 'boolean' ? (x ? 'yes' : 'no') : typeof x !== 'number' ? esc(x) : sc === 'e' ? X.unit(abs ? Math.abs(x) : x, u) : f((abs ? Math.abs(x) : x) * (sc === 100 ? 100 : 1), sig || 4) + (u ? ` <i>${u}</i>` : '');
 
+// ---------- grid of cells ----------
+const LIM = {m: [1, 6, 1, 6], ma: [1, 6, 2, 7], mv: [1, 6, 1, 1], mr: [1, 1, 1, 6]};
+const cellTxt = c => String(c ?? '').replace(/−/g, '-');
+const grid = (k, ty, M, l) => { const n = M.length, m = M[0].length, [r0, r1, c0, c1] = LIM[ty], btn = (d, t, dis) => `<button type="button" class="btn sm" data-sz="${d}" aria-label="${t}" title="${t}"${dis ? ' disabled' : ''}>${d.endsWith('+') ? '+' : '−'}</button>`;
+  return `<div class="mxf wide" data-k="${k}" data-ty="${ty}"><div class="mxh"><span>${sub(l)}</span><span class="mxs">${r1 > r0 ? `rows ${btn('r-', 'Fewer rows', n <= r0)}<b>${n}</b>${btn('r+', 'More rows', n >= r1)}` : ''}${c1 > c0 ? ` ${ty === 'mr' ? 'size' : 'columns'} ${btn('c-', 'Fewer columns', m <= c0)}<b>${m}</b>${btn('c+', 'More columns', m >= c1)}` : ''}</span></div><div class="mxg${ty === 'ma' ? ' aug' : ''}" style="--c:${m}">${M.map((r, i) => r.map((x, j) => `<input class="inp" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" aria-label="Row ${i + 1}, column ${j + 1}" value="${esc(cellTxt(x))}">`).join('')).join('')}</div></div>`; };
+// text with one row per line (or ;), entries split by commas, tabs or spaces
+const readRows = s => { const R = String(s).replace(/[\[\]]/g, '').split(/[;\n]+/).map(r => r.trim()).filter(Boolean).map(r => r.split(/\s*[,\t]\s*|\s+/)); return R.length && R.every(r => r.length === R[0].length) ? R : null; };
+const readGrid = el => { const q = [...el.querySelectorAll('.mxg input')].map(x => x.value.trim()), m = +el.querySelector('.mxg').style.getPropertyValue('--c'); return Array.from({length: q.length / m}, (_, i) => q.slice(i * m, i * m + m)); };
+
 function sheet(o){
   const {app, pre, P} = o, id = n => `#${pre}${n}`, TOP = Object.keys(P), root = $('#v-' + app), first = TOP[0];
   let cur = EC.store.get(app, null); if (!cur || typeof cur !== 'object') cur = {}; cur.item = cur.item || {}; cur.vals = cur.vals || {}; if (!P[cur.top]) cur.top = first;
@@ -42,20 +52,21 @@ function sheet(o){
       it.fields.map(([k, l, u, ty]) => {
         if (ty === 'c') return `<label class="mchk wide"><input type="checkbox" data-k="${k}" ${vals[k] ? 'checked' : ''}> ${sub(l)}</label>`;
         if (ty && ty.startsWith('s:')){ const L = ty.slice(2).split('|'); return `<label class="field${L.some(q => q.length > 22) ? ' wide' : ''}">${sub(l)}<select class="inp" data-k="${k}">${L.map(q => `<option ${String(vals[k] ?? '') === q ? 'selected' : ''} value="${q}">${q || '—'}</option>`).join('')}</select></label>`; }
+        if (LIM[ty]) return grid(k, ty, vals[k] && vals[k].length ? vals[k] : ty === 'mv' ? [[''], [''], ['']] : [['', ''], ['', '']], l);
         const big = ty === 'p' || ty === 'l';
         return `<label class="field${big || ty === 't' || ty === 'le' ? ' wide' : ''}"><span>${sub(l)}${u ? ` <span class="u">[${u}]</span>` : ''}</span>${big ? `<textarea class="inp" rows="2" data-k="${k}" data-ty="${ty}">${esc(show(ty, vals[k]))}</textarea>` : `<input class="inp" inputmode="${ty === 't' || ty === 'e' || ty === 'le' ? 'text' : 'decimal'}" data-k="${k}" data-ty="${ty || 'n'}" value="${esc(show(ty, vals[k]))}" autocomplete="off" autocapitalize="off">`}</label>`;
-      }).join('') + `<p class="hint wide">${it.fields.some(q => q[3] === 'e' || q[3] === 'le') ? 'Prefixes work: <span class="mono">4.7k</span>, <span class="mono">20m</span>, <span class="mono">10u</span>, <span class="mono">2.2M</span>. ' : ''}${o.hint || ''} Fields accept expressions such as <span class="mono">${o.expr || '2*9.81'}</span>. Leave a field empty when it is not known.</p>`;
+      }).join('') + `<p class="hint wide">${it.fields.some(q => q[3] === 'e' || q[3] === 'le') ? 'Prefixes work: <span class="mono">4.7k</span>, <span class="mono">20m</span>, <span class="mono">10u</span>, <span class="mono">2.2M</span>. ' : ''}${o.hint || ''} ${o.note || `Fields accept expressions such as <span class="mono">${o.expr || '2*9.81'}</span>. Leave a field empty when it is not known.`}</p>`;
     [$(id('tabs')), $(id('items'))].forEach(h => { const b = h.querySelector('[aria-selected=true],[aria-pressed=true]'); if (b && h.scrollWidth > h.clientWidth) h.scrollLeft = b.offsetLeft - h.offsetLeft - (h.clientWidth - b.offsetWidth) / 2; });
     solve();
   }
   function read(){
     const it = item(), v = {};
     $$(id('form') + ' [data-k]').forEach(el => { const k = el.dataset.k, q = it.fields.find(z => z[0] === k), ty = q[3];
-      if (ty === 'c') v[k] = el.checked; else { const x = parse(ty, el.value); if (x !== undefined && x !== '') v[k] = x; } });
+      if (LIM[ty]) v[k] = readGrid(el); else if (ty === 'c') v[k] = el.checked; else { const x = parse(ty, el.value); if (x !== undefined && x !== '') v[k] = x; } });
     return v;
   }
   const sumHTML = (it, a) => `<div class="ans">${it.sum.filter(([k]) => a[k] != null && !Number.isNaN(a[k])).map(s => `<div><span>${sub(s[1])}</span><b>${fmtV(a[s[0]], s).replace(/ <i>.*$/, '')}</b>${/ <i>/.test(fmtV(a[s[0]], s)) ? ` <i>${s[2]}</i>` : ''}</div>`).join('')}</div>`;
-  const stepsHTML = r => r.steps.map(([t, ls]) => `<div class="st"><h4>${sub(t)}</h4>${ls.filter(Boolean).map(sub).map(l => /^<table/.test(l) ? `<div class="scroll tw">${l}</div>` : `<div class="eq">${l}</div>`).join('')}</div>`).join('');
+  const stepsHTML = r => r.steps.map(([t, ls]) => `<div class="st"><h4>${sub(t).replace(/[α-ωₐ-ₜ]+/g, '<span class="nc">$&</span>')}</h4>${ls.filter(Boolean).map(sub).map(l => /^<table/.test(l) ? `<div class="scroll tw">${l}</div>` : `<div class="eq">${l}</div>`).join('')}</div>`).join('');
   function solve(){
     const it = item();
     try {
@@ -69,7 +80,7 @@ function sheet(o){
       $(id('draw')).innerHTML = it.draw && o.draw && o.drawEmpty ? o.drawEmpty(it) : '';
     }
   }
-  const put = (k, v) => { const el = $(id('form') + ` [data-k="${k}"]`), ty = (item().fields.find(q => q[0] === k) || [])[3]; if (el){ el.value = show(ty, v); solve(); } };
+  const put = (k, v) => { const el = $(id('form') + ` [data-k="${k}"]`), ty = (item().fields.find(q => q[0] === k) || [])[3]; if (el && LIM[ty]){ el.outerHTML = grid(k, ty, v, item().fields.find(q => q[0] === k)[1]); solve(); } else if (el){ el.value = show(ty, v); solve(); } };
   $(id('tabs')).addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; cur.top = b.dataset.t; renderForm(); });
   $(id('items')).addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; cur.item[cur.top] = b.dataset.i; renderForm(); });
   let tm; const form = $(id('form'));
@@ -79,8 +90,14 @@ function sheet(o){
     solve();
   });
   const api = {show: () => renderForm(), P, title: o.title, item, put, read, exec, sumHTML, stepsHTML, solveWith: (top, i, vals) => { cur.top = top; cur.item[top] = i; cur.vals[i] = vals; renderForm(); return $(id('sum')).textContent; }};
+  form.addEventListener('click', e => { const b = e.target.closest('[data-sz]'); if (!b) return; const h = b.closest('.mxf'), M = readGrid(h), d = b.dataset.sz, aug = h.dataset.ty === 'ma';
+    if (d === 'r+') M.push(M[0].map(() => '')); else if (d === 'r-') M.pop(); else M.forEach(r => { const j = aug ? r.length - 1 : r.length; if (d === 'c+') r.splice(j, 0, ''); else r.splice(j - 1, 1); });
+    put(h.dataset.k, M); const nb = $(id('form') + ` [data-k="${h.dataset.k}"] [data-sz="${d}"]`); nb && !nb.disabled && nb.focus(); });
+  form.addEventListener('keydown', e => { const g = e.target.closest('.mxg'); if (!g) return; const L = [...g.children], i = L.indexOf(e.target), m = +g.style.getPropertyValue('--c'), a = e.target, end = a.selectionStart === a.value.length && a.selectionEnd === a.value.length, st = a.selectionStart === 0 && a.selectionEnd === 0; const to = e.key === 'ArrowDown' || e.key === 'Enter' ? i + m : e.key === 'ArrowUp' ? i - m : e.key === 'ArrowRight' && end ? i + 1 : e.key === 'ArrowLeft' && st ? i - 1 : null; if (to == null) return; e.preventDefault(); if (L[to]){ L[to].focus(); L[to].select(); } });
+  form.addEventListener('paste', e => { const h = e.target.closest && e.target.closest('.mxf'); if (!h) return; const M = readRows(e.clipboardData.getData('text')); if (!M || M.length * M[0].length < 2) return; const [r0, r1, c0, c1] = LIM[h.dataset.ty]; if (M.length < r0 || M.length > r1 || M[0].length < c0 || M[0].length > c1){ EC.toast(`This grid holds up to ${r1} × ${c1}.`); e.preventDefault(); return; } e.preventDefault(); put(h.dataset.k, M); });
+  if (EC.practice || o.practise !== false){ const b = document.createElement('button'); b.className = 'btn sm'; b.dataset.prac = ''; b.textContent = 'Practise this'; b.addEventListener('click', () => EC.practice && EC.practice.start(app, cur.top, item().id)); $(id('bar') + ' .shbar').append(b); }
   if (o.after) o.after(api, $(id('draw')));
   renderForm(); return api;
 }
-EC.sheet = sheet; EC.sheet.fmt = fmtV; EC.sheet.parse = parse; EC.sheet.showVal = show; EC.sheets = {};
+EC.sheet = sheet; EC.sheet.fmt = fmtV; EC.sheet.parse = parse; EC.sheet.showVal = show; EC.sheet.sub = sub; EC.sheet.si = si; EC.sheet.rows = readRows; EC.sheets = {};
 })();

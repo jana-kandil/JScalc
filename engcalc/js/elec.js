@@ -707,7 +707,7 @@ $('#esym').addEventListener('change', e => { sym = e.target.checked; EC.store.se
 let rh = 0; const ro = new ResizeObserver(() => { const h = svg.getBoundingClientRect().height, big = rh && h && Math.abs(h - rh) > 90; if (h) rh = h; if (big && innerWidth < 900) fit(); else view(); }); ro.observe(svg);
 
 // ---------- presets (circuits from the lectures + the lab) ----------
-function preset(k){
+function preset(k, pure){
   let id = 1; const P = [], W = [];
   const p = (t, x, y, rot, val, lab, extra = {}) => { P.push(Object.assign({id: id++, t, x, y, rot, val: String(val), lab}, extra)); };
   const w = (ax, ay, bx, by, vf) => W.push({id: 1000 + W.length, a: {x: ax, y: ay}, b: {x: bx, y: by}, vf: !!vf});
@@ -722,8 +722,8 @@ function preset(k){
   else if (k === 'lab'){ p('V', 0, 120, 0, 9, 'V1'); p('R', 40, 40, 3, 330, 'R1'); p('R', 120, 40, 3, 470, 'R3'); p('R', 160, 120, 0, '1k', 'R2'); p('R', 200, 40, 3, 330, 'R5'); p('R', 280, 40, 3, 470, 'R6'); p('V', 320, 120, 0, 3.7, 'V2'); p('R', 400, 120, 0, '1k', 'R4'); gnd(160, 200);
     w(0, 40, 0, 80); w(0, 160, 0, 200); w(160, 40, 160, 80); w(160, 160, 160, 200); w(320, 40, 320, 80); w(320, 40, 400, 40); w(400, 40, 400, 80); w(320, 160, 320, 200); w(400, 160, 400, 200); w(0, 200, 400, 200); o.m = 'nodal'; }
   else if (k === 'sp'){ p('V', 0, 80, 0, 12, 'V1'); p('R', 80, 40, 3, 4, 'R1'); p('R', 160, 80, 0, 6, 'R2'); p('R', 240, 80, 0, 3, 'R3'); gnd(0, 120); w(0, 40, 40, 40); w(120, 40, 240, 40); w(0, 120, 240, 120); o.m = 'seriesParallel'; }
-  else if (k === 'bridge'){ p('V', 0, 120, 0, 10, 'V1'); p('R', 120, 80, 0, 1, 'R1'); p('R', 120, 160, 0, 2, 'R2'); p('R', 280, 80, 0, 3, 'R3'); p('R', 280, 160, 0, 4, 'R4'); p('R', 200, 120, 3, 5, 'R5'); gnd(0, 200);
-    w(0, 80, 0, 40); w(0, 40, 280, 40); w(120, 120, 160, 120); w(240, 120, 280, 120); w(0, 160, 0, 200); w(0, 200, 280, 200); o.m = 'mesh'; }
+  else if (k === 'bridge'){ p('V', 0, 120, 0, 10, 'V1'); p('R', 120, 80, 0, 1, 'R1'); p('R', 120, 160, 0, 2, 'R2'); p('R', 360, 80, 0, 3, 'R3'); p('R', 360, 160, 0, 4, 'R4'); p('R', 240, 120, 3, 5, 'R5'); gnd(0, 200);
+    w(0, 80, 0, 40); w(0, 40, 360, 40); w(120, 120, 200, 120); w(280, 120, 360, 120); w(0, 160, 0, 200); w(0, 200, 360, 200); o.m = 'mesh'; }
   else if (k === 'supernode'){ // Hambley-style: 10 V between v1 and v2, v3 fixed by a 15 V source
     p('V', 120, 0, 1, 10, 'V1'); p('R', 40, 80, 0, 5, 'R1'); p('R', 200, 80, 0, 10, 'R2'); p('R', 280, 0, 3, 2, 'R3'); p('V', 360, 80, 0, -15, 'V2'); p('R', 200, -80, 3, 4, 'R4'); gnd(200, 120);
     w(40, 40, 40, 0); w(40, 0, 80, 0); w(160, 0, 240, 0); w(200, 0, 200, 40); w(320, 0, 360, 0); w(360, 0, 360, 40); w(40, 120, 360, 120); w(40, 0, 40, -80); w(40, -80, 160, -80); w(240, -80, 360, -80); w(360, -80, 360, 0); o.m = 'nodal'; }
@@ -752,10 +752,14 @@ function preset(k){
     w(0, 0, 120, 0); w(0, 80, 0, 160); w(0, 160, 200, 160); w(120, 80, 200, 80); o.m = 'nodal'; }
   else if (k === 'pot'){ p('V', 0, 40, 0, 10, 'Vs'); gnd(0, 80); p('POT', 240, 40, 0, '10k', 'P1', {pos: '30'}); p('VM', 320, 80, 0, '', 'VM1'); gnd(320, 120); w(0, 0, 240, 0); w(0, 80, 240, 80); w(280, 40, 320, 40); o.m = 'nodal'; }
   else if (k === 'meters'){ p('V', 0, 40, 0, 12, 'Vs'); gnd(0, 80); p('AM', 120, 0, 3, '', 'A1'); p('FU', 240, 0, 3, '', 'FU1', {rating: '2'}); p('R', 320, 40, 0, 4, 'R1'); p('VM', 400, 40, 0, '', 'VM1'); w(0, 0, 80, 0); w(160, 0, 200, 0); w(280, 0, 400, 0); w(0, 80, 400, 80); o.m = 'nodal'; }
+  if (pure) return {parts: P, wires: W, load: o.load || null, target: null, m: o.m};
   if (o.m){ meth = o.m; EC.store && EC.store.set('elec.m', meth); }
   return {parts: P, wires: W, load: o.load || null, target: null};
 }
 $('#elib').addEventListener('click', () => EC.lib && EC.lib.open());
-EC.elec = {arm(t, name, props){ setArm(t, false); lib = {name, props}; hint(); }, show(){ view(); if (!this.fitted){ this.fitted = true; fit(); } setMeth(meth); }, get: () => C, toScreen: (x, y) => { const r = svg.getBoundingClientRect(); return [r.left + (x - cam.x) * cam.z, r.top + (y - cam.y) * cam.z]; }, load: k => { C = preset(k); reId(); sel = null; save(); setMeth(meth); fit(); }};
+// a still picture of any circuit, for the Practice screen
+function picture(q){ const keep = C; C = q; let g, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; try { g = q.wires.map(w => `<path class="ew" d="${wpath(w)}"/>`).join('') + junctions() + q.parts.map(p => `<g class="epart">${TW3(p.t) ? `<g transform="translate(${p.x} ${p.y}) rotate(${(p.rot || 0) * 90})${p.flip && p.t !== 'OA' ? ' scale(-1 1)' : ''}">${body(p)}</g>` : ''}${upright(p)}</g>`).join(''); } finally { C = keep; }
+  q.parts.forEach(p => { x0 = Math.min(x0, p.x - 60); x1 = Math.max(x1, p.x + 95); y0 = Math.min(y0, p.y - 62); y1 = Math.max(y1, p.y + 58); }); return `<svg class="epic" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" style="max-width:${Math.round((x1 - x0) * 1.3)}px" role="img" aria-label="Circuit">${g}</svg>`; }
+EC.elec = {example: k => preset(k, true), picture, open: (q, m) => { C = {parts: q.parts.map(p => ({...p})), wires: q.wires.map(w => ({...w})), load: null, target: null}; reId(); sel = null; if (m) meth = m; save(); EC.go('elec'); setMeth(meth); fit(); }, arm(t, name, props){ setArm(t, false); lib = {name, props}; hint(); }, show(){ view(); if (!this.fitted){ this.fitted = true; fit(); } setMeth(meth); }, get: () => C, toScreen: (x, y) => { const r = svg.getBoundingClientRect(); return [r.left + (x - cam.x) * cam.z, r.top + (y - cam.y) * cam.z]; }, load: k => { C = preset(k); reId(); sel = null; save(); setMeth(meth); fit(); }};
 $('#etabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.m === meth));
 })();

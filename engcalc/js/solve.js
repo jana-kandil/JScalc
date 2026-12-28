@@ -51,7 +51,7 @@ sys(){
   <label class="field">One equation per line<textarea class="inp" id="ssys" data-mk rows="5" spellcheck="false" style="resize:vertical">${esc(S.sys)}</textarea></label>
   <div class="row" style="margin-top:10px"><button class="btn pri" id="sgo">Solve</button><button class="btn" id="snl">Nonlinear example</button><button class="btn" id="skvl">Circuit example (KVL)</button></div></div>
   <div class="card"><h3>Result</h3><div class="res" id="sout">—</div></div></div>`;
-  const go = () => { S.sys = $('#ssys').value; save(); $('#sout').innerHTML = solveSystem(S.sys); };
+  const go = () => { S.sys = $('#ssys').value; save(); $('#sout').innerHTML = solveSystem(S.sys); if (lastSys){ const L = lastSys, b = document.createElement('button'); b.className = 'btn sm'; b.id = 'ssteps'; b.style.cssText = 'display:block;margin-top:10px'; b.textContent = 'Show the elimination steps'; b.addEventListener('click', () => toLinalg('sys', 'solve', {how: 'Gauss–Jordan', A: L})); $('#sout').append(b); } };
   $('#sgo').addEventListener('click', go);
   $('#snl').addEventListener('click', () => { $('#ssys').value = 'x^2 + y^2 = 25\nx - y = 1'; go(); });
   $('#skvl').addEventListener('click', () => { $('#ssys').value = '12 = 1000*I1 + 2200*(I1 - I2)\n0 = 2200*(I2 - I1) + 3300*I2 + 4700*I2'; go(); });
@@ -114,6 +114,11 @@ mat(){
   <label class="field" style="margin-top:12px">Any expression with the names above ${inp('mexpr', S.mexpr || 'inv(A) * B', 'det(A) * B, A^2 - 3*A, inv(A) * B')}</label>
   <div class="row" style="margin-top:6px"><button class="btn sm pri" id="mgo">Compute</button></div></div>
   <div class="card"><h3>Result</h3><div id="sout" class="res">Pick an operation</div></div></div>`;
+  // the same matrix in the Linear algebra screen, with its worked steps
+  const cells = n => { const m = S.mats.find(q => q.n === n), r = EC.sheet.rows(m.v); try { if (r){ r.forEach(q => q.forEach(EC.linalg.entry)); return r; } } catch (e){} return get(n).toArray().map(q => (Array.isArray(q) ? q : [q]).map(Number)); };
+  const STEPS = {det: () => ['sys', 'det', {how: 'row reduction', A: cells(S.mu)}], inv: () => ['sys', 'inv', {how: 'elimination (A | I)', A: cells(S.mu)}], rank: () => ['sp', 'nul', {A: cells(S.mu)}], rref: () => ['sp', 'nul', {A: cells(S.mu)}], eig: () => ['eig', 'eig', {A: cells(S.mu)}],
+    mul: () => ['mat', 'ops', {A: cells(S.mx), B: cells(S.my)}], add: () => STEPS.mul(), sub: () => STEPS.mul(), solve: () => { const b = cells(S.my).flat(); return ['sys', 'solve', {how: 'Gauss–Jordan', A: cells(S.mx).map((q, i) => q.concat(b[i] ?? 0))}]; }};
+  const offer = o => { if (!STEPS[o] || out.querySelector('.err')) return; const b = document.createElement('button'); b.className = 'btn sm'; b.id = 'msteps'; b.style.cssText = 'display:block;margin-top:10px'; b.textContent = 'Show the steps'; b.addEventListener('click', () => { const v = STEPS[o](); toLinalg(...v); }); out.append(b); };
   const box = body.firstElementChild, out = $('#sout'), get = n => parse(S.mats.find(m => m.n === n));
   const show = (title, r) => { out.innerHTML = `<b>${esc(title)}</b>\n` + (typeof r === 'string' && r.startsWith('<') ? r : mtx(r)); };
   const fail = err => { out.innerHTML = `<span class="err">${esc(err.message || String(err))}</span>`; };
@@ -124,6 +129,7 @@ mat(){
     $('#msz' + i).innerHTML = size(S.mats[+i]); $('#mpv' + i).innerHTML = prev(S.mats[+i]);
   });
   box.addEventListener('change', remember);
+  box.addEventListener('click', e => { const o = e.target.dataset.op1 || e.target.dataset.op2; if (o) setTimeout(offer, 0, o); });
   box.addEventListener('click', e => {
     const t = e.target;
     if (t.id === 'madd'){ S.mats.push({n: [...NAMES].find(c => !S.mats.some(m => m.n === c)), v: '[1, 0; 0, 1]'}); S.mats.sort((p, q) => p.n.localeCompare(q.n)); save(); views.mat(); return; }
@@ -196,7 +202,10 @@ function gauss(A, b){
 }
 EC.gauss = gauss;
 const RESERVED = new Set(['pi','e','i','Infinity','NaN','true','false','E','PI','LN2','LN10','SQRT2','phi','tau']);
+let lastSys = null; // [A | b] of the last linear system
+function toLinalg(t, i, v){ const big = Object.values(v).some(M => Array.isArray(M) && (M.length > 6 || M[0].length > (i === 'solve' ? 7 : 6))); if (big) return EC.toast('Worked steps go up to 6 × 6.'); EC.sheets.linalg.solveWith(t, i, v); EC.go('linalg'); }
 function solveSystem(text){
+  lastSys = null;
   const lines = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
   if (!lines.length) return '—';
   try{
@@ -213,6 +222,7 @@ function solveSystem(text){
     const rnd = V.map(() => Math.random() * 4 - 2), fr = F(rnd);
     const linear = fr.every((y, i) => Math.abs(y - (f0[i] + A[i].reduce((s, a, j) => s + a * rnd[j], 0))) < 1e-7 * (1 + Math.abs(y)));
     if (linear){
+      lastSys = A.map((r, i) => r.concat(-f0[i]).map(N.clean));
       const g = gauss(A, f0.map(v => -v));
       let det = '';
       if (n === m){ try{ det = `\ndet = ${C(R.det(A))}`; }catch(e){} }

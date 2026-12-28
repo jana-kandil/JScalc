@@ -218,6 +218,11 @@ Three screens built from the same worksheet (`js/sheet.js`): pick a problem, loa
 - **Electrical** (`js/calc-electric.js`): Ohm's law from any two values, dividers, Δ–Y, source transformation; phasors, impedance, resonance, AC power and power-factor correction; C and L combinations, magnetic circuits, mutual inductance, transformers.
 - **Mechatronics** (`js/calc-mecha.js`): sensor scaling and linearity, Wheatstone and strain-gauge bridges, op-amp circuits, RC filters, RMS and dB; ADC codes and aliasing; first- and second-order response, mass–spring–damper, block diagrams with poles and step response; DC motor, gears, stepper, PWM, servo, differential drive, H-bridge, relay driver; timers, baud rate, Arduino pins.
 
+## Linear algebra and Practice
+
+- **Linear algebra** (`js/linalg.js`): systems by Gauss–Jordan, back substitution or Cramer, inverse, determinant, LU, Gauss–Seidel; rank, null space, independence, coordinates, projection, Gram–Schmidt; eigenvalues, diagonalization, powers, Markov chains; matrix operations and the Hill cipher. Every row operation is written out, and rational entries stay exact fractions. Grids go up to 6 × 6 and accept a paste from a spreadsheet. **Solve** opens the same matrix or system here with its steps.
+- **Practice** (`js/practgen.js`, `js/practice.js`): new numbers for any calculator item, matrix problem or one of 13 circuits. The answer is marked within 2 % (prefixes such as `4.7k` work) with a hint for a wrong sign or power of ten; the worked steps open on request, and a score is kept per topic on the device. A first try is what counts.
+
 ## Mobile Robots ("Robots" screen)
 
 Wheeled-robot kinematics from the Mobile Robots course files (Siegwart's *Mobile Robot Kinematics* and the wheeled-robot lecture). Each topic has the lecture cases as examples, a worked solution, and a top-view drawing; **▶ Drive** moves the robot along the computed path.
@@ -323,6 +328,7 @@ Code: `js/ino-cc.js` (compiler), `js/ino-rt.js` (Uno runtime, libraries, 5×7 fo
 ## Tests
 
 ```
+node tests/linalg.test.js # matrices against their definitions, and Practice marking
 node tests/calcs.test.js  # materials, electrical, mechatronics and machine calculators
 node tests/mech.test.js   # machine design vs. the lecture answers (163 checks)
 node tests/robo.test.js   # mobile-robot kinematics vs. hand formulas: drives, odometry, Ackermann, car model (non-holonomic constraint), δm/δs/δM of 12 robots (85 checks)

@@ -24,13 +24,13 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPS = ['hub', 'study']
 STUDY = ['home', 'tasks', 'courses', 'calendar', 'focus', 'stats', 'room', 'projects', 'me']
-ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'mech', 'materials', 'ecalc', 'mecha', 'tools', 'dev', 'lab', 'sim', 'robo', 'plc', 'db']
+ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'practice', 'linalg', 'mech', 'materials', 'ecalc', 'mecha', 'tools', 'dev', 'lab', 'sim', 'robo', 'plc', 'db']
 APPS = MAPS + STUDY + ENG
 TITLES = {'home': 'Home', 'tasks': 'Tasks', 'courses': 'Courses', 'focus': 'Focus', 'stats': 'Stats',
           'room': 'Study room', 'projects': 'Projects', 'hub': 'Calculator & tools', 'study': 'Study life', 'calendar': 'Calendar', 'me': 'Me',
           'calc': 'Calculator', 'graph': 'Function Graphs', 'solve': 'Equation Solver',
           'circuit': 'Logic Circuit Simulator', 'elec': 'Electric Circuit Solver',
-          'notes': 'Notes', 'mech': 'Machine Design', 'materials': 'Engineering Materials', 'ecalc': 'Electrical Calculators', 'mecha': 'Mechatronics', 'tools': 'Engineering Tools',
+          'notes': 'Notes', 'mech': 'Machine Design', 'practice': 'Practice', 'linalg': 'Linear Algebra', 'materials': 'Engineering Materials', 'ecalc': 'Electrical Calculators', 'mecha': 'Mechatronics', 'tools': 'Engineering Tools',
           'dev': 'Developer Tools', 'lab': 'Lab (MATLAB-style)', 'sim': 'Arduino Simulator',
           'robo': 'Mobile Robots', 'plc': 'PLC & Process Control', 'db': 'Database'}
 
@@ -586,19 +586,6 @@ void loop(){}`, [{t:'sr595',id:'s',x:100,z:0,p:{}},{t:'ic',id:'i',x:60,z:70,p:{}
         pg.wait_for_timeout(400)
     check('mech: results shown', pg.inner_text('#mres').strip() != '')
 
-    # every example of the formula calculators, on every screen
-    bad = pg.evaluate("""() => { const bad = []; for (const [n, S] of Object.entries(EC.sheets)){ EC.go(n); const v = document.querySelector('#v-' + n); for (const [t, T] of Object.entries(S.P)) for (const i of T.items) i.ex.forEach((e, k) => { const x = S.solveWith(t, i.id, {...e[1]}), h = v.querySelector('.eout').textContent; if (v.querySelector('.msum .err') || !h || /NaN|undefined/.test(x + h)) bad.push(n + '/' + i.id + '/' + k + ': ' + x.slice(0, 80)); const m = v.querySelector('.mout'); if (m.scrollWidth > m.clientWidth + 1) bad.push('too wide ' + n + '/' + i.id); }); } return bad; }""")
-    check('calculators: every example solves and fits', not bad, str(bad)[:400])
-    go(pg, 'ecalc'); pg.click('#ectabs [data-t="dc"]'); pg.click('#ecitems [data-i="ohm"]'); [pg.fill(f'#ecform [data-k="{k}"]', '') for k in 'VIRPt']; pg.fill('#ecform [data-k="R"]', '4.7k'); pg.fill('#ecform [data-k="I"]', '2m'); pg.wait_for_timeout(250)
-    check('electrical: prefixes are read', '9.4' in pg.inner_text('#ecsum') and 'mW' in pg.inner_text('#ecsum'), pg.inner_text('#ecsum'))
-    pg.fill('#ecform [data-k="I"]', ''); pg.wait_for_timeout(250); check('electrical: missing value explained', 'exactly two' in pg.inner_text('#ecsum'), pg.inner_text('#ecsum'))
-    go(pg, 'mech'); pg.evaluate("() => { const S = EC.sheets.mech, t = Object.keys(S.P).find(k => S.P[k].items.some(i => i.draw === 'group')), i = S.P[t].items.find(q => q.draw === 'group'); S.solveWith(t, i.id, {...i.ex[0][1]}); }")
-    n0 = pg.evaluate("EC.sheets.mech.read().pts.length"); pg.click('.mplace [data-pl]'); pg.locator('#mdraw svg').scroll_into_view_if_needed(); bb = pg.locator('#mdraw svg').bounding_box(); pg.mouse.click(bb['x'] + bb['width'] * .6, bb['y'] + bb['height'] * .5); pg.wait_for_timeout(150)
-    n1 = pg.evaluate("EC.sheets.mech.read().pts.length"); check('mech: a tap adds a fastener', n1 == n0 + 1, f'{n0} -> {n1}')
-    cc = pg.locator('#mdraw svg circle').last.bounding_box(); pg.mouse.click(cc['x'] + cc['width'] / 2, cc['y'] + cc['height'] / 2); pg.wait_for_timeout(150); check('mech: a tap on a fastener removes it', pg.evaluate("EC.sheets.mech.read().pts.length") == n0)
-    pg.evaluate("() => { const S = EC.sheets.mech, i = S.P.weld.items.find(q => q.draw === 'weld'); S.solveWith('weld', i.id, {...i.ex[0][1]}); }"); n0 = pg.evaluate("EC.sheets.mech.read().lines.length"); pg.locator('#mdraw svg').scroll_into_view_if_needed(); bb = pg.locator('#mdraw svg').bounding_box()
-    pg.mouse.move(bb['x'] + bb['width'] * .5, bb['y'] + bb['height'] * .35); pg.mouse.down(); pg.mouse.move(bb['x'] + bb['width'] * .5, bb['y'] + bb['height'] * .65, steps=4); pg.mouse.up(); pg.wait_for_timeout(150); check('mech: a drag adds a weld line', pg.evaluate("EC.sheets.mech.read().lines.length") == n0 + 1); pg.click('.mplace [data-pl]')
-
     # mobile robots: every topic solves its first example and draws
     go(pg, 'robo')
     for it in pg.eval_on_selector_all('#ritems [data-i]', 'b => b.map(x => x.dataset.i)'):
@@ -676,6 +663,44 @@ void loop(){}`, [{t:'sr595',id:'s',x:100,z:0,p:{}},{t:'ic',id:'i',x:60,z:70,p:{}
     check('laptop: no page errors', not errs, str(errs[:3]))
     check('laptop: no missing files', not bad, str(bad[:3]))
     c.close()
+
+
+def sheets(browser, base):
+    """Formula calculators, linear algebra and practice."""
+    ctx, pg, errs, _ = open_page(browser, base, viewport={'width': 1280, 'height': 800})
+    # every example of the formula calculators, on every screen
+    bad = pg.evaluate("""() => { const bad = []; for (const [n, S] of Object.entries(EC.sheets)){ EC.go(n); const v = document.querySelector('#v-' + n); for (const [t, T] of Object.entries(S.P)) for (const i of T.items) i.ex.forEach((e, k) => { const x = S.solveWith(t, i.id, {...e[1]}), h = v.querySelector('.eout').textContent; if (v.querySelector('.msum .err') || !h || /NaN|undefined/.test(x + h)) bad.push(n + '/' + i.id + '/' + k + ': ' + x.slice(0, 80)); const m = v.querySelector('.mout'); if (m.scrollWidth > m.clientWidth + 1) bad.push('too wide ' + n + '/' + i.id); }); } return bad; }""")
+    check('calculators: every example solves and fits', not bad, str(bad)[:400])
+    go(pg, 'ecalc'); pg.click('#ectabs [data-t="dc"]'); pg.click('#ecitems [data-i="ohm"]'); [pg.fill(f'#ecform [data-k="{k}"]', '') for k in 'VIRPt']; pg.fill('#ecform [data-k="R"]', '4.7k'); pg.fill('#ecform [data-k="I"]', '2m'); pg.wait_for_timeout(250)
+    check('electrical: prefixes are read', '9.4' in pg.inner_text('#ecsum') and 'mW' in pg.inner_text('#ecsum'), pg.inner_text('#ecsum'))
+    pg.fill('#ecform [data-k="I"]', ''); pg.wait_for_timeout(250); check('electrical: missing value explained', 'exactly two' in pg.inner_text('#ecsum'), pg.inner_text('#ecsum'))
+    go(pg, 'mech'); pg.evaluate("() => { const S = EC.sheets.mech, t = Object.keys(S.P).find(k => S.P[k].items.some(i => i.draw === 'group')), i = S.P[t].items.find(q => q.draw === 'group'); S.solveWith(t, i.id, {...i.ex[0][1]}); }")
+    n0 = pg.evaluate("EC.sheets.mech.read().pts.length"); pg.click('.mplace [data-pl]'); pg.locator('#mdraw svg').scroll_into_view_if_needed(); bb = pg.locator('#mdraw svg').bounding_box(); pg.mouse.click(bb['x'] + bb['width'] * .6, bb['y'] + bb['height'] * .5); pg.wait_for_timeout(150)
+    n1 = pg.evaluate("EC.sheets.mech.read().pts.length"); check('mech: a tap adds a fastener', n1 == n0 + 1, f'{n0} -> {n1}')
+    cc = pg.locator('#mdraw svg circle').last.bounding_box(); pg.mouse.click(cc['x'] + cc['width'] / 2, cc['y'] + cc['height'] / 2); pg.wait_for_timeout(150); check('mech: a tap on a fastener removes it', pg.evaluate("EC.sheets.mech.read().pts.length") == n0)
+    pg.evaluate("() => { const S = EC.sheets.mech, i = S.P.weld.items.find(q => q.draw === 'weld'); S.solveWith('weld', i.id, {...i.ex[0][1]}); }"); n0 = pg.evaluate("EC.sheets.mech.read().lines.length"); pg.locator('#mdraw svg').scroll_into_view_if_needed(); bb = pg.locator('#mdraw svg').bounding_box()
+    pg.mouse.move(bb['x'] + bb['width'] * .5, bb['y'] + bb['height'] * .35); pg.mouse.down(); pg.mouse.move(bb['x'] + bb['width'] * .5, bb['y'] + bb['height'] * .65, steps=4); pg.mouse.up(); pg.wait_for_timeout(150); check('mech: a drag adds a weld line', pg.evaluate("EC.sheets.mech.read().lines.length") == n0 + 1); pg.click('.mplace [data-pl]')
+
+    # linear algebra: grid of cells, sizes, paste; links from Solve
+    go(pg, 'linalg'); pg.evaluate("() => { const S = EC.sheets.linalg; S.solveWith('sys', 'det', {...S.P.sys.items.find(i => i.id === 'det').ex[0][1], A: [[1, 2], [3, 4]]}); }")
+    check('linalg: determinant', '2' in pg.inner_text('#lasum') and pg.locator('#laform .mxg input').count() == 4, pg.inner_text('#lasum'))
+    pg.click('#laform [data-sz="r+"]'); pg.click('#laform [data-sz="c+"]'); check('linalg: grid grows', pg.locator('#laform .mxg input').count() == 9)
+    pg.evaluate("""() => { const d = new DataTransfer(); d.setData('text', '2\\t0\\n0\\t1/2'); document.querySelector('#laform .mxg input').dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})); }"""); pg.wait_for_timeout(250)
+    check('linalg: paste from a spreadsheet', pg.locator('#laform .mxg input').count() == 4 and pg.locator('#laform .mxg input').last.input_value() == '1/2' and '1' in pg.inner_text('#lasum'), pg.inner_text('#lasum'))
+    go(pg, 'solve'); pg.evaluate("document.querySelector('#v-solve [data-tab=\"mat\"]').click()"); pg.click('[data-op1="det"]'); pg.wait_for_timeout(100); pg.click('#msteps'); pg.wait_for_timeout(200)
+    check('solve: matrix steps open in linear algebra', pg.evaluate("EC.sheets.linalg.item().id") == 'det' and pg.locator('#v-linalg').is_visible())
+    go(pg, 'solve'); pg.evaluate("document.querySelector('#v-solve [data-tab=\"sys\"]').click()"); pg.fill('#ssys', '2x + y = 5\nx - y = 1'); pg.click('#sgo'); pg.click('#ssteps'); pg.wait_for_timeout(200)
+    check('solve: system steps', '(2, 1)' in pg.inner_text('#lasum'), pg.inner_text('#lasum'))
+    # practice: marking, hints, steps, score, every topic and circuit
+    pg.evaluate("EC.practice.start('elec', 'circ', 'sp')"); pg.wait_for_timeout(200); a0 = pg.evaluate("EC.practice.q.ans")
+    pg.fill('#prans', repr(a0 * 3)); pg.keyboard.press('Enter'); check('practice: wrong answer', 'Not right' in pg.inner_text('#prfb')); pg.fill('#prans', repr(a0)); pg.keyboard.press('Enter'); check('practice: right answer', 'Correct' in pg.inner_text('#prfb'), pg.inner_text('#prfb')); check('practice: first try counts', '0 / 1' in pg.inner_text('#prsc'), pg.inner_text('#prsc'))
+    pg.click('#prnew'); pg.click('#prshow'); check('practice: steps', len(pg.inner_text('#prst')) > 100); pg.click('#propen'); pg.wait_for_timeout(200); check('practice: opens the circuit', pg.locator('#v-elec').is_visible())
+    bad = pg.evaluate("""() => { const bad = [], P = EC.practice, R = document.querySelector('#v-practice'); EC.go('practice');
+      const one = (a, t, i) => { P.start(a, t, i); if (!P.q) return bad.push('none ' + a + '/' + i); const f = P.q.ans, k = P.q.ask, o = R.querySelector('[data-an]'); P.answer(typeof f === 'boolean' ? (f ? 'yes' : 'no') : typeof f === 'number' ? String((k[5] ? Math.abs(f) : f) * (k[3] === 100 ? 100 : 1)) : f); if (!R.querySelector('.pryes')) bad.push('own answer ' + a + '/' + i); document.querySelector('#prshow').click(); if (document.querySelector('#prst').textContent.length < 40 || /NaN|undefined/.test(R.textContent)) bad.push('text ' + a + '/' + i); const w = R.querySelector('.prw'); if (w.scrollWidth > w.clientWidth + 1) bad.push('wide ' + a + '/' + i); };
+      Object.keys(EC.practgen.CIRC).forEach(k => one('elec', 'circ', k)); for (const [a, S] of Object.entries(EC.sheets)) for (const [t, T] of Object.entries(S.P)) T.items.forEach(i => { if (i.ask && !i.ask.length || ['classes', 'hb', 'pin'].includes(i.id)) return; one(a, t, i.id); }); return bad; }""")
+    check('practice: every problem asks, marks and explains', not bad, str(bad)[:600])
+    check('calculators: no JS errors', not errs, '; '.join(errs)[:300])
+    ctx.close()
 
 
 def study(browser, base):
@@ -1165,7 +1190,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(headless=True)
         PHONE.update(p.devices['iPhone 13'])
-        parts = {'desktop': lambda: desktop(b, base), 'db': lambda: database(b, base), 'study': lambda: (study(b, base), timetable(b, base)),
+        parts = {'desktop': lambda: desktop(b, base), 'db': lambda: database(b, base), 'sheets': lambda: sheets(b, base), 'study': lambda: (study(b, base), timetable(b, base)),
                  'phones': lambda: [phone(b, base, {'name': dev, 'ctx': dict(p.devices[dev])}) for dev in ('iPhone 13', 'Pixel 7', 'iPhone SE', 'iPhone 13 landscape')]}
         for part in sys.argv[1:] or parts:   # a phone name runs that phone only, e.g.  ui_test.py 'Pixel 7'
             parts[part]() if part in parts else phone(b, base, {'name': part, 'ctx': dict(p.devices[part])})

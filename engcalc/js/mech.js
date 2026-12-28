@@ -147,4 +147,5 @@ EC.mech = EC.sheets.mech = EC.sheet({app: 'mech', pre: 'm', P, title: 'Machine D
 EC.sheets.materials = EC.sheet({app: 'materials', pre: 'mt', P: EC.materials.P, title: 'Materials', hint: 'Units: N, mm, MPa (N/mm²), GPa.'});
 EC.sheets.mecha = EC.sheet({app: 'mecha', pre: 'mk', P: EC.mecha.P, title: 'Mechatronics'});
 EC.sheets.ecalc = EC.sheet({app: 'ecalc', pre: 'ec', P: EC.electric.P, title: 'Electrical calculators'});
+EC.sheets.linalg = EC.sheet({app: 'linalg', pre: 'la', P: EC.linalg.P, title: 'Linear algebra', note: 'Grids go up to 6 × 6. Cells accept <span class="mono">1/2</span>, <span class="mono">0.25</span> or <span class="mono">sqrt(2)</span>; an empty cell is 0. Move with the arrow keys, or paste a whole matrix from a spreadsheet. Rational entries are kept as exact fractions.'});
 })();
