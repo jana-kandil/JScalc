@@ -56,9 +56,11 @@ N.fn = (src, v = 'x', inst) => {
   return x => { try{ const s = new Map(EC.scope); s.set(v, x); const y = c.evaluate(s); return typeof y === 'number' ? y : (y && typeof y.re === 'number' && Math.abs(y.im) < 1e-12 ? y.re : NaN); }catch(e){ return NaN; } };
 };
 // "lhs = rhs" -> lhs - rhs
+// ln( is left alone: log is base 10 here (see makeFns) and ln is the natural log, so the two are not interchangeable.
 function prep(s){
   s = String(s).replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/π/g,'pi').replace(/√/g,'sqrt')
-    .replace(/\bln\s*\(/g, 'log(').replace(/\bnCr\s*\(/g, 'combinations(').replace(/\bnPr\s*\(/g, 'permutations(');
+    .replace(/\bnCr\s*\(/g, 'combinations(').replace(/\bnPr\s*\(/g, 'permutations(')
+    .replace(/(\d*\.?\d+)\s*%\s*of\b/gi, '($1/100)*');   // "10% of 250" = 25
   return s;
 }
 EC.prep = prep;
@@ -194,15 +196,21 @@ F.any = v => {
   if (typeof v === 'boolean') return v ? 'true' : 'false';
   if (typeof v === 'function') return 'ƒ ' + (v.syntax || v.name || '');
   if (v && v.isComplex){ const re = N.clean(v.re), im = N.clean(v.im); return R.format(R.complex(re, im), FO); }
+  if (v && v.isUnit) return R.format(v, FO).replace(/\s*\/\s*/g, '/');   // "27.78 m/s", not "27.78 m / s"
   return R.format(v, FO);
 };
 const PRE = {'-15':'f','-12':'p','-9':'n','-6':'µ','-3':'m','0':'','3':'k','6':'M','9':'G','12':'T'};
-F.eng = x => {
+const SUP = {'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+// Engineering notation. A plain number has no unit, so it is written "500 × 10⁻³" and never with an SI letter:
+// "500 m" reads as metres. The letter is only for a number a unit follows, so those callers ask for it (pre = true).
+F.eng = (x, pre) => {
   if (typeof x !== 'number' || !isFinite(x) || x === 0) return null;
   const e = Math.floor(Math.log10(Math.abs(x)) / 3) * 3;
   if (e < -15 || e > 12) return null;
   const m = x / Math.pow(10, e);
-  return R.format(N.clean(m), {precision: 6}) + (PRE[e] ? ' ' + PRE[e] : '');
+  const s = R.format(N.clean(m), {precision: 6}).replace(/^-/, '−');   // the same minus as F.num
+  if (pre) return s + (PRE[e] ? ' ' + PRE[e] : '');
+  return e === 0 ? s : s + ' × 10' + String(e).split('').map(c => SUP[c]).join('');
 };
 F.frac = x => {
   if (typeof x !== 'number' || !isFinite(x) || Number.isInteger(x)) return null;
@@ -225,6 +233,20 @@ F.sym = x => {
 };
 
 /* ---------- custom parser functions (always radians for calculus) ---------- */
+// kept before the overrides below replace them on the instance
+const POW = R.pow.bind(R), INV = R.inv.bind(R), UNITOF = R.unit.bind(R), LOGN = R.log.bind(R);
+const RESERVED = new Set(['pi','e','i','tau','phi','Infinity','NaN','true','false','E','PI','LN2','LN10','SQRT2']);
+// y as a fraction p/q with a small denominator, or null
+const ratOf = y => {
+  let h1 = 1, h0 = 0, k1 = 0, k0 = 1, b = y;
+  for (let i = 0; i < 30; i++){
+    const a = Math.floor(b); [h1, h0] = [a * h1 + h0, h1]; [k1, k0] = [a * k1 + k0, k1];
+    if (k1 > 1000) return null;
+    if (Math.abs(y - h1 / k1) < 1e-12 * Math.max(1, Math.abs(y))) return [h1, k1];
+    b = 1 / (b - a); if (!isFinite(b)) return null;
+  }
+  return null;
+};
 function makeFns(){
   const val = (node, scope) => node.compile().evaluate(scope);
   const subScope = (scope, v, x) => { const s = new Map(EC.scope); try{ if (scope && scope.forEach) scope.forEach((val, key) => s.set(key, val)); }catch(e){} s.set(v, x); return s; };
@@ -243,8 +265,17 @@ function makeFns(){
     return N.clean(N.integrate(f, a, b));
   }
   function solve(args, M, scope){
+    // a system is a list of equations: say where it is solved instead of returning an empty list
+    if (args[0] && args[0].type === 'ArrayNode' && args[0].items.length > 1)
+      throw new Error('solve() takes one equation in one unknown. A system of equations goes in Solve → System, which solves it exactly.');
+    if (args[1] && args[1].type === 'ArrayNode' && args[1].items.length > 1)
+      throw new Error('solve() takes one unknown, e.g. solve(x^2-4=0, x). A system of equations goes in Solve → System.');
     const node = exprOf(args[0]), v = args[1] ? args[1].name : 'x';
     const src = node.toString();
+    // a second unknown left in the equation cannot be solved for the first one: name it
+    const more = new Set();
+    try{ node.traverse((n, p, parent) => { if (n.isSymbolNode && !(parent && parent.isFunctionNode && p === 'fn') && n.name !== v && !RESERVED.has(n.name) && !EC.scope.has(n.name)) more.add(n.name); }); }catch(e){}
+    if (more.size) throw new Error(`solve() has more than one unknown here (${[...more].join(', ')}). Solve for ${v} with the others given a value, or use Solve → System.`);
     const pc = N.polyCoeffs(src, v);
     if (pc && pc.length > 1){
       const rs = N.polyRoots(pc);
@@ -266,8 +297,48 @@ function makeFns(){
   }
   function par(a, b){ return R.divide(R.multiply(a, b), R.add(a, b)); } // parallel resistors
   function db(x){ return 20 * Math.log10(x); }
+  // log is base 10, the way an engineering calculator writes it; ln stays the natural log
+  function log(x, base){ return base === undefined ? R.log10(x) : LOGN(x, base); }
+  function ln(x){ return LOGN(x); }
+  // a negative number to a power with an odd denominator under it has a real root: (−8)^(1/3) = −2, not the complex principal root
+  function pow(x, y){
+    if (typeof x === 'number' && x < 0 && typeof y === 'number' && !Number.isInteger(y)){
+      const q = ratOf(y);
+      if (q && q[1] > 1 && q[1] % 2 === 1) return (q[0] % 2 ? -1 : 1) * Math.pow(-x, y);
+    }
+    return POW(x, y);
+  }
+  // a matrix that cannot be inverted says so, instead of printing numbers around 1e15
+  function inv(A){
+    let singular = false;
+    try{
+      const a = A && A.toArray ? A.toArray() : A;
+      if (Array.isArray(a) && Array.isArray(a[0]) && a.length === a[0].length){
+        const n = a.length;
+        const sc = Math.max(0, ...a.flat().map(v => Math.abs(typeof v === 'number' ? v : v && typeof v.re === 'number' ? Math.hypot(v.re, v.im) : 0)));
+        const d = R.det(A), dm = Math.abs(typeof d === 'number' ? d : d && typeof d.re === 'number' ? Math.hypot(d.re, d.im) : 0);
+        singular = !(dm > 1e-14 * Math.pow(sc || 1, n));
+      }
+    }catch(e){}
+    if (singular) throw new Error('Cannot calculate inverse, determinant is zero');
+    return INV(A);
+  }
+  // unit(3, 'cm') makes a unit; unit([3, 4, 0]) is the unit vector in that direction
+  function unit(...a){
+    const x = a[0];
+    if (a.length === 1 && (Array.isArray(x) || (x && x.isMatrix))){
+      const n = R.norm(x);
+      if (!(n > 0)) throw new Error('A zero vector has no direction, so it has no unit vector.');
+      return R.divide(x, n);
+    }
+    return UNITOF(...a);
+  }
+  // the names people type that mathjs spells differently
+  function stdev(...a){ return R.std(...a); }
+  function fact(x){ return R.factorial(x); }
+  function avg(x){ return R.mean(x); }
   [deriv, integ, solve, lim].forEach(f => f.rawArgs = true);
-  const fns = {deriv, integ, solve, lim, par, db};
+  const fns = {deriv, integ, solve, lim, par, db, log, ln, pow, inv, unit, stdev, fact, avg};
   R.import(fns, {override: true}); D.import(fns, {override: true});
 }
 makeFns();
