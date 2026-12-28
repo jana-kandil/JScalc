@@ -63,8 +63,27 @@ kb.build = (el, opt = {}) => {
 };
 // sheet keyboard for inputs outside Calc
 const sheet = () => document.getElementById('kbsheet');
-kb.show = t => { kb.target = t; const s = sheet(); s.classList.add('show'); s.setAttribute('aria-hidden', 'false'); };
-kb.hide = () => { const s = sheet(); s.classList.remove('show'); s.setAttribute('aria-hidden', 'true'); };
+// the sheet covers the bottom of the page, so while it is up the page keeps room for it: the field being typed in
+// and the button under it (Compute, Add matrix) stay above the keys instead of being hidden behind them
+const reserve = (on, quiet) => {
+  const mn = document.querySelector('main'); if (!mn) return;
+  if (on){ mn.style.setProperty('--kbh', (sheet().offsetHeight || 0) + 'px'); mn.classList.add('kbup'); }
+  else { mn.classList.remove('kbup'); mn.style.removeProperty('--kbh'); }
+  // the page just got shorter or taller: canvases that only watch the window (the 3D views) re-measure too
+  if (!quiet) window.dispatchEvent(new Event('resize'));
+};
+kb.show = t => { kb.target = t; const s = sheet(); s.classList.add('show'); s.setAttribute('aria-hidden', 'false'); reserve(true); setTimeout(() => { try{ t.scrollIntoView({block: 'center'}); }catch(e){} }, 0); };
+kb.hide = () => { const s = sheet(); s.classList.remove('show'); s.setAttribute('aria-hidden', 'true'); reserve(false); };
+// Escape closes the keys, the way it closes every other window on the site
+// (when the Component Library is open it takes the Escape first: that is the window on top)
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const s = sheet(); if (!s.classList.contains('show')) return;
+  const lib = document.getElementById('clib'); if (lib && !lib.hidden) return;
+  e.preventDefault(); kb.hide();
+});
+// a rotation or a window resize changes the height of the keys
+window.addEventListener('resize', () => { if (sheet().classList.contains('show')) reserve(true, true); });
 document.addEventListener('focusin', e => {
   const t = e.target;
   if (t.matches && t.matches('[data-mk]') && !t.dataset.sys){ t.setAttribute('inputmode', 'none'); kb.show(t); }

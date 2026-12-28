@@ -25,6 +25,8 @@ EC.go = app => {
   $$('.view').forEach(s => s.classList.toggle('act', s.id === 'v-' + app));
   $('#title').textContent = TITLES[app]; $('#title').title = TITLES[app]; $('#title').dataset.short = SHORT[app] || (b0 => b0 ? b0.textContent.trim() : TITLES[app])(document.querySelector(`#dock .branches [data-app="${app}"]`)) || TITLES[app];
   EC.kb.hide();
+  // a window left open belongs to the screen it was opened from: the Component Library must not float over the next one
+  if (EC.lib) EC.lib.close();
   const tst = document.getElementById('toast'); if (tst) tst.classList.remove('show');
   if (location.hash !== '#' + app) history.replaceState(null, '', '#' + app);
   if (app === 'graph') EC.graph.refresh();
