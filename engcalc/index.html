@@ -83,6 +83,9 @@ table.t tr.cur td{background:color-mix(in srgb,var(--acc) 18%,transparent)}
 .kb .k:active{filter:brightness(.88);transform:translateY(1px)}
 #kbsheet{position:absolute;left:0;right:0;bottom:0;z-index:30;transform:translateY(105%);transition:transform .18s ease;box-shadow:0 -8px 24px #0003}
 #kbsheet.show{transform:none}
+/* The sheet covers the bottom of main. While it is up, reserve its height, so the field being typed in and the
+   Compute button under it stay above it instead of being hidden behind it. */
+main.kbup{padding-bottom:var(--kbh,0px)}
 
 /* ----- calc ----- */
 #hist{flex:1;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
@@ -1343,7 +1346,7 @@ body.study #angle{display:none}
 <script src="vendor/three.min.js"></script>
 <script src="js/space.js?v=20261228i"></script>
 <script src="js/logic.js?v=20261228i"></script>
-<script src="js/keyboard.js?v=20261228i"></script>
+<script src="js/keyboard.js?v=20261228j"></script>
 <script src="js/calc.js?v=20261228i"></script>
 <script src="js/graph.js?v=20261228i"></script>
 <script src="js/solve.js?v=20261228i"></script>
@@ -1361,7 +1364,7 @@ body.study #angle{display:none}
 <script src="js/ink.js?v=20261228i"></script>
 <script src="js/reco.js?v=20261228i"></script>
 <script src="js/notes.js?v=20261228i"></script>
-<script src="js/mechcalc.js?v=20261228i"></script>
+<script src="js/mechcalc.js?v=20261228j"></script>
 <script src="js/calcbase.js?v=20261228i"></script>
 <script src="js/calc-materials.js?v=20261228i"></script>
 <script src="js/calc-mecha.js?v=20261228i"></script>
@@ -1371,7 +1374,7 @@ body.study #angle{display:none}
 <script src="js/practgen.js?v=20261228i"></script>
 <script src="js/calc-machine.js?v=20261228i"></script>
 <script src="js/sheet.js?v=20261228i"></script>
-<script src="js/mech.js?v=20261228i"></script>
+<script src="js/mech.js?v=20261228j"></script>
 <script src="js/practice.js?v=20261228i"></script>
 <script src="js/robocalc.js?v=20261228i"></script>
 <script src="js/robo.js?v=20261228i"></script>
@@ -1398,6 +1401,6 @@ body.study #angle{display:none}
 <script src="js/study.js?v=20261228i"></script>
 <script src="js/study-import.js?v=20261228i"></script>
 <script src="js/social.js?v=20261228i"></script>
-<script src="js/app.js?v=20261228i"></script>
+<script src="js/app.js?v=20261228j"></script>
 </body>
 </html>
