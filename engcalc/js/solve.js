@@ -153,7 +153,8 @@ mat(){
         if (o1 === 'rank') return show(`rank(${n}) =`, gauss(a(), null).rank);
         if (o1 === 'rref') return show(`rref(${n}) =`, R.matrix(rref(a())));
         if (o1 === 'pow'){ const k = parseInt($('#mn').value, 10); if (!isFinite(k)) throw new Error('n must be a whole number'); return show(`${n}^${k} =`, k < 0 ? R.pow(R.inv(A), -k) : R.pow(A, k)); }
-        if (o1 === 'eig'){ const ev = R.eigs(A); return show(`eig(${n})`, 'Eigenvalues λ:\n' + mtx(ev.values) + '\n\nEigenvectors:\n' + (ev.eigenvectors || []).map(o => `λ = ${esc(fmt.any(o.value))}: ${esc(fmt.any(o.vector))}`).join('\n')); }
+        if (o1 === 'eig'){ const ev = R.eigs(A), vs = (ev.eigenvectors || []).map(o => { let u = o.vector; try{ const nn = R.norm(u); if (nn > 0) u = R.divide(u, nn); }catch(e){} return {v: o.value, u}; });
+          return show(`eig(${n})`, 'Eigenvalues λ:\n' + mtx(ev.values) + '\n\nEigenvectors (unit length):\n' + vs.map(o => `λ = ${esc(fmt.any(o.v))}: ${esc(fmt.any(o.u))}`).join('\n')); }
       }catch(err){ fail(err); }
       return;
     }
