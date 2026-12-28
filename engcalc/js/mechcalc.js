@@ -39,7 +39,12 @@ M.incline = ({W, theta, mu}) => {
         down < 0 ? 'Negative ⇒ the block slides down on its own (θ > φ); this force is needed to hold it.' : 'Positive ⇒ the block will not slide down by itself (θ < φ).')]};
 };
 // square-thread power screw / screw jack / lead screw
-M.screw = ({W, p, D, mu, starts = 1, R = 0, muc = 0, Rc = 0}) => {
+M.screw = v0 => {
+  // sloped thread sides press harder on each other: μ′ = μ / cos(half the thread angle)
+  const half = /acme/i.test(v0.th || '') ? 14.5 : /trapez/i.test(v0.th || '') ? 15 : 0; if (!half) return screwSq(v0);
+  const m1 = v0.mu / Math.cos(rad(half)), r = screwSq({...v0, mu: m1}); r.steps.unshift(step('Effective friction of the sloped thread', `Half the thread angle: ${half}°`, `μ′ = μ / cos ${half}° = ${f(v0.mu)} / ${f(Math.cos(rad(half)))} = <b>${f(m1)}</b>, used as μ below`));
+  if (r.ans.muCrit != null) r.ans.muCrit *= Math.cos(rad(half)); return r; };
+const screwSq = ({W, p, D, mu, starts = 1, R = 0, muc = 0, Rc = 0}) => {
   const L = p * starts;
   const alpha = deg(Math.atan(L / (PI * D))), phi = deg(Math.atan(mu));
   const Fr = W * Math.tan(rad(alpha + phi)), Fl = W * Math.tan(rad(phi - alpha));

@@ -9,6 +9,7 @@ let r = M.incline({W: 80, theta: 12, mu: 0.4}).ans; near('incline up', r.up, 53.
 near('SA1 60N 20deg (mu 0.2)', M.incline({W: 60, theta: 20, mu: 0.2}).ans.up, 36.4, 0.01);
 near('SA3 down 600N', M.incline({W: 600, theta: 12, mu: 0.41}).ans.down, 109, 0.02);
 near('lead screw T', M.screw({W: 4000, p: 3, D: 12, mu: 0.2}).ans.Tr / 1000, 6.8, 0.01);
+r = M.screw({W: 4000, p: 3, D: 12, mu: 0.2, th: 'Acme (29°)'}).ans; near('Acme torque', r.Tr, 6983, 0.002);
 r = M.screw({W: 6000, p: 5, D: 25, mu: 0.25, R: 500}).ans; near('jack effort', r.FEr, 47.7, 0.01); near('jack eta', r.eta, 0.20, 0.03);
 near('SA2 torque', M.screw({W: 500, p: 6.38, D: 30, mu: 0.51}).ans.Tr / 1000, 4.5, 0.01);
 near('SA4 turnbuckle', 2 * M.screw({W: 600, p: 2, D: 10, mu: 0.2}).ans.Tr / 1000, 1.6, 0.05);

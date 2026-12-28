@@ -8,9 +8,9 @@ const M = EC.mechcalc, f = M.f;
 const P = {
  screw: {name: 'Power Screw', items: [
   {id: 'screw', name: 'Screw jack / lead screw', fn: 'screw',
-   fields: [['W', 'Load W', 'N'], ['p', 'Pitch p', 'mm'], ['D', 'Mean diameter D', 'mm'], ['mu', 'Thread friction μ', ''], ['starts', 'Number of starts', ''], ['R', 'Handle / lever radius R (optional)', 'mm'], ['muc', 'Collar friction μc (optional)', ''], ['Rc', 'Collar mean radius Rc (optional)', 'mm']],
+   fields: [['W', 'Load W', 'N'], ['p', 'Pitch p', 'mm'], ['D', 'Mean diameter D', 'mm'], ['mu', 'Thread friction μ', ''], ['th', 'Thread form', '', 's:square|trapezoidal (30°)|Acme (29°)'], ['starts', 'Number of starts', ''], ['R', 'Handle / lever radius R (optional)', 'mm'], ['muc', 'Collar friction μc (optional)', ''], ['Rc', 'Collar mean radius Rc (optional)', 'mm']],
    sum: [['alpha', 'Helix angle α', '°'], ['phi', 'Friction angle φ', '°'], ['Tr', 'Torque to raise', 'N·mm'], ['Tl', 'Torque to lower', 'N·mm'], ['FEr', 'Effort to raise', 'N'], ['FEl', 'Effort to lower', 'N'], ['eta', 'Efficiency', '%', 100], ['selfLock', 'Self-locking', '']],
-   ex: [['Lead screw: 4 kN, p 3, D 12, μ 0.2', {W: 4000, p: 3, D: 12, mu: 0.2}], ['Screw jack: 6 kN, p 5, D 25, μ 0.25, R 500', {W: 6000, p: 5, D: 25, mu: 0.25, R: 500}],
+   ex: [['Lead screw: 4 kN, p 3, D 12, μ 0.2', {W: 4000, p: 3, D: 12, mu: 0.2}], ['Acme lead screw: 4 kN, p 3, D 12, μ 0.2', {W: 4000, p: 3, D: 12, mu: 0.2, th: 'Acme (29°)'}], ['Screw jack: 6 kN, p 5, D 25, μ 0.25, R 500', {W: 6000, p: 5, D: 25, mu: 0.25, R: 500}],
      ['SA Q2: 500 N, p 6.38, D 30, μ 0.51', {W: 500, p: 6.38, D: 30, mu: 0.51}], ['SA Q4: turnbuckle 600 N, p 2, D 10, μ 0.2 (×2 threads)', {W: 600, p: 2, D: 10, mu: 0.2}],
      ['SA Q5/6: 500 kg, p 10, D 50, μ 0.15, R 400', {W: 4905, p: 10, D: 50, mu: 0.15, R: 400}], ['SA Q7/8: 200 kg, p 8, D 30, μ 0.2', {W: 1962, p: 8, D: 30, mu: 0.2}]]},
   {id: 'incline', name: 'Block on an inclined plane', fn: 'incline',
