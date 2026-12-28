@@ -1,0 +1,90 @@
+/* Calculus engine: every antiderivative must differentiate back to its integrand, and every numerical sum must
+   match a value worked out by hand. Integrals the rules cannot do must say so, never return a wrong answer. */
+const CI = require('../js/calcint.js');
+let n = 0, bad = 0;
+const ok = (c, m) => { n++; if (!c){ bad++; console.log('FAIL', m); } };
+const near = (a, b, m, t = 1e-6) => ok(Math.abs(a - b) <= t * Math.max(1, Math.abs(b)), `${m}: ${a} ≠ ${b}`);
+// a closed form is right when it differs from ours by a constant
+const sameUpToConstant = (f, g, m) => {
+  const d = [];
+  for (const x of [0.4, 0.9, 1.6, 2.3]){ const a = CI.eval(require('../vendor/math.js').parse(f), 'x', x), b = CI.eval(require('../vendor/math.js').parse(g), 'x', x); if (isFinite(a) && isFinite(b)) d.push(a - b); }
+  ok(d.length >= 2 && d.every(v => Math.abs(v - d[0]) < 1e-6 * Math.max(1, Math.abs(d[0]))), `${m}: ${f} and ${g} differ by more than a constant (${d.map(v => v.toFixed(6)).join(', ')})`);
+};
+const does = (f, m) => { try { return CI.antiderivative(f, 'x'); } catch (e){ ok(false, `${m}: ${f} was refused (${e.message})`); return null; } };
+const refuses = (f, m) => { try { CI.antiderivative(f, 'x'); ok(false, `${m}: ${f} should have been refused`); } catch (e){ ok(e.message.length > 20 && !/undefined|not a function|Cannot read|NaN/.test(e.message), `${m}: ${e.message}`); } };
+
+/* ---------- the five rule families, each against its textbook answer ---------- */
+const CASES = [
+  // power rule and standard forms
+  ['x^2', 'x^3/3'], ['x^7', 'x^8/8'], ['1/x', 'ln(abs(x))'], ['x^(1/2)', '2/3*x^(3/2)'], ['1/x^2', '-1/x'],
+  ['3x^2+2x+1', 'x^3+x^2+x'], ['5', '5x'], ['sin(x)', '-cos(x)'], ['cos(3x)', 'sin(3x)/3'],
+  ['e^(2x)', 'e^(2x)/2'], ['1/(x+4)', 'ln(abs(x+4))'], ['1/(2x+5)', 'ln(abs(2x+5))/2'],
+  ['tan(x)', '-ln(abs(cos(x)))'], ['sec(x)^2', 'tan(x)'], ['ln(x)', 'x*ln(x)-x'], ['atan(x)', 'x*atan(x)-ln(1+x^2)/2'],
+  ['sqrt(x)', '2/3*x^(3/2)'], ['1/sqrt(x)', '2*sqrt(x)'], ['e^x', 'e^x'],
+  // u-substitution
+  ['2x/(x^2+1)', 'ln(abs(x^2+1))'], ['x*sqrt(x^2+1)', '(x^2+1)^(3/2)/3'], ['cos(x)*sin(x)^3', 'sin(x)^4/4'],
+  ['x/(x^2+4)', 'ln(abs(x^2+4))/2'], ['e^(x^2)*x', 'e^(x^2)/2'],
+  // by parts
+  ['x*e^x', 'e^x*(x-1)'], ['x*cos(x)', 'x*sin(x)+cos(x)'], ['x^2*e^x', 'e^x*(x^2-2x+2)'],
+  ['x*ln(x)', 'x^2*ln(x)/2-x^2/4'], ['x^2*sin(x)', '2*x*sin(x)+(2-x^2)*cos(x)'], ['x*sin(3x)', '-x*cos(3x)/3+sin(3x)/9'],
+  ['e^(2x)*cos(x)', 'e^(2x)*(2*cos(x)+sin(x))/5'], ['e^(3x)*sin(2x)', 'e^(3x)*(3*sin(2x)-2*cos(2x))/13'],
+  // partial fractions
+  ['1/(x^2-1)', 'ln(abs(x-1))/2-ln(abs(x+1))/2'], ['1/(x^2-4)', 'ln(abs(x-2))/4-ln(abs(x+2))/4'],
+  ['(2x+3)/(x^2+x-2)', '5/3*ln(abs(x-1))+1/3*ln(abs(x+2))'], ['1/(x*(x+1))', 'ln(abs(x))-ln(abs(x+1))'],
+  ['(x^2+1)/x', 'x^2/2+ln(abs(x))'], ['1/(x^2+1)', 'atan(x)'], ['1/(x^2+4)', 'atan(x/2)/2'],
+  ['(x+1)/(x^2+1)', 'ln(abs(x^2+1))/2+atan(x)'], ['1/(x^2+2x+5)', 'atan((x+1)/2)/2'],
+  // trigonometric integrals
+  ['sin(x)^2', 'x/2-sin(2x)/4'], ['cos(x)^2', 'x/2+sin(2x)/4'], ['sin(x)^3', 'cos(x)^3/3-cos(x)'],
+  ['cos(x)^3', 'sin(x)-sin(x)^3/3'], ['sin(x)^2*cos(x)^2', 'x/8-sin(4x)/32'],
+  ['tan(x)^2', 'tan(x)-x'], ['sec(x)^3', '(sec(x)*tan(x)+ln(abs(sec(x)+tan(x))))/2'],
+  ['sin(3x)*cos(5x)', 'cos(2x)/4-cos(8x)/16']
+];
+for (const [f, F] of CASES){
+  const r = does(f, 'the integral');
+  if (!r) continue;
+  ok(typeof r.text === 'string' && r.text.length > 1, `${f}: an answer is printed`);
+  sameUpToConstant(r.text, F, f);
+  ok(CI.check(r.F, require('../vendor/math.js').parse(f), 'x'), `${f}: differentiates back`);
+  ok(r.steps.length >= 2 && r.steps.every(s => s[0] && s[1].length && s[1].every(l => typeof l === 'string' && l.length)), `${f}: every step has a title and lines`);
+  ok(r.steps.some(s => /\+ C/.test(s[1].join(' '))), `${f}: the answer carries + C`);
+  ok(r.steps.some(s => /Check by differentiating/.test(s[0])), `${f}: the answer is checked`);
+  ok(!/NaN|undefined|\[object/.test(JSON.stringify(r.steps)), `${f}: the working prints clean text`);
+}
+
+/* ---------- what the rules cannot do says so ---------- */
+refuses('e^(x^2)', 'no elementary antiderivative');
+refuses('sin(x)/x', 'sine integral');
+refuses('sqrt(1+x^3)', 'elliptic');
+refuses('1/ln(x)', 'logarithmic integral');
+refuses('x^x', 'no elementary antiderivative');
+
+/* ---------- the numerical sums ---------- */
+const T = (f, a, b, k, m) => CI.numeric(f, 'x', a, b, k, m);
+let r = T('x^2', 0, 1, 4, 'left'); near(r.total, 0.21875, 'left sum of x² on [0,1] with n = 4'); near(r.exact, 1 / 3, 'the exact value is offered too');
+near(T('x^2', 0, 1, 4, 'right').total, 0.46875, 'right sum'); near(T('x^2', 0, 1, 4, 'mid').total, 0.328125, 'midpoint sum');
+near(T('x^2', 0, 1, 4, 'trap').total, 0.34375, 'trapezoid'); near(T('x^2', 0, 1, 4, 'simpson').total, 1 / 3, 'Simpson is exact for a parabola');
+near(T('sin(x)', 0, Math.PI, 6, 'simpson').total, 2, 'Simpson on sin', 1e-3);
+// the partition is shown: n + 1 points, the same h, the values at those points
+r = T('1/(1+x)', 0, 2, 8, 'trap');
+ok(r.x.length === 9 && r.fx.length === 9, 'the partition has n + 1 points');
+ok(r.x.every((x, i) => Math.abs(x - (0 + i * 0.25)) < 1e-12), 'the points are a + i·h');
+ok(r.fx.every((y, i) => Math.abs(y - 1 / (1 + r.x[i])) < 1e-12), 'the table holds f at each point');
+ok(r.steps.length >= 3 && r.steps.every(s => s[0] && s[1].length), 'the sum has steps');
+// the error falls as n grows, and Simpson beats the trapezoid on a smooth function
+const e1 = Math.abs(T('sin(x)', 0, 2, 4, 'trap').total - T('sin(x)', 0, 2, 4, 'trap').exact);
+const e2 = Math.abs(T('sin(x)', 0, 2, 16, 'trap').total - T('sin(x)', 0, 2, 16, 'trap').exact);
+ok(e2 < e1 / 10, `trapezoid error falls with n (${e1.toExponential(2)} → ${e2.toExponential(2)})`);
+const s4 = Math.abs(T('sin(x)', 0, 2, 4, 'simpson').total - T('sin(x)', 0, 2, 4, 'simpson').exact);
+ok(s4 < e1 / 10, 'Simpson beats the trapezoid at the same n');
+// a cubic is exact under Simpson, which is its degree of accuracy
+near(T('x^3-2x+1', -1, 2, 6, 'simpson').total, T('x^3-2x+1', -1, 2, 6, 'simpson').exact, 'Simpson is exact for a cubic', 1e-9);
+// refusals
+const no = (f, a, b, k, m, why) => { try { T(f, a, b, k, m); ok(false, why + ' should be refused'); } catch (e){ ok(e.message.length > 15 && !/undefined|Cannot read/.test(e.message), why + ': ' + e.message); } };
+no('x^2', 0, 1, 3, 'simpson', 'an odd n for Simpson');
+no('x^2', 0, 1, 0, 'trap', 'n = 0');
+no('1/x', -1, 1, 4, 'trap', 'a point outside the domain');
+no('x^2', 1, 0, 4, 'trap', 'the limits the wrong way round');
+no('x^2', 0, 1, 5000, 'trap', 'an n above the cap');
+
+console.log(`calcint: ${n - bad}/${n} checks passed`);
+process.exit(bad ? 1 : 0);

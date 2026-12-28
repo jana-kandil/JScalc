@@ -34,6 +34,8 @@ const grid = (k, ty, M, l) => { const n = M.length, m = M[0].length, [r0, r1, c0
 const readRows = s => { const R = String(s).replace(/[\[\]]/g, '').split(/[;\n]+/).map(r => r.trim()).filter(Boolean).map(r => r.split(/\s*[,\t]\s*|\s+/)); return R.length && R.every(r => r.length === R[0].length) ? R : null; };
 const readGrid = el => { const q = [...el.querySelectorAll('.mxg input')].map(x => x.value.trim()), m = +el.querySelector('.mxg').style.getPropertyValue('--c'); return Array.from({length: q.length / m}, (_, i) => q.slice(i * m, i * m + m)); };
 
+// the working, in the blocks every panel uses (also used by the Solve screen's calculus cards)
+const stepsHTML = r => r.steps.map(([t, ls]) => `<div class="st"><h4>${sub(t).replace(/[α-ωₐ-ₜ]+/g, '<span class="nc">$&</span>')}</h4>${ls.filter(Boolean).map(sub).map(l => /^<table/.test(l) ? `<div class="scroll tw">${l}</div>` : `<div class="eq">${l}</div>`).join('')}</div>`).join('');
 function sheet(o){
   const {app, pre, P} = o, id = n => `#${pre}${n}`, TOP = Object.keys(P), root = $('#v-' + app), first = TOP[0];
   let cur = EC.store.get(app, null); if (!cur || typeof cur !== 'object') cur = {}; cur.item = cur.item || {}; cur.vals = cur.vals || {}; if (!P[cur.top]) cur.top = first;
@@ -66,7 +68,7 @@ function sheet(o){
     return v;
   }
   const sumHTML = (it, a) => `<div class="ans">${it.sum.filter(([k]) => a[k] != null && !Number.isNaN(a[k])).map(s => `<div><span>${sub(s[1])}</span><b>${fmtV(a[s[0]], s).replace(/ <i>.*$/, '')}</b>${/ <i>/.test(fmtV(a[s[0]], s)) ? ` <i>${s[2]}</i>` : ''}</div>`).join('')}</div>`;
-  const stepsHTML = r => r.steps.map(([t, ls]) => `<div class="st"><h4>${sub(t).replace(/[α-ωₐ-ₜ]+/g, '<span class="nc">$&</span>')}</h4>${ls.filter(Boolean).map(sub).map(l => /^<table/.test(l) ? `<div class="scroll tw">${l}</div>` : `<div class="eq">${l}</div>`).join('')}</div>`).join('');
+  const stepsHTML = EC.sheet.steps;
   function solve(){
     const it = item();
     try {
@@ -99,5 +101,5 @@ function sheet(o){
   if (o.after) o.after(api, $(id('draw')));
   renderForm(); return api;
 }
-EC.sheet = sheet; EC.sheet.fmt = fmtV; EC.sheet.parse = parse; EC.sheet.showVal = show; EC.sheet.sub = sub; EC.sheet.si = si; EC.sheet.rows = readRows; EC.sheets = {};
+EC.sheet = sheet; EC.sheet.steps = stepsHTML; EC.sheet.fmt = fmtV; EC.sheet.parse = parse; EC.sheet.showVal = show; EC.sheet.sub = sub; EC.sheet.si = si; EC.sheet.rows = readRows; EC.sheets = {};
 })();

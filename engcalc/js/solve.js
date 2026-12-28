@@ -65,7 +65,19 @@ calc(){
   <div class="row" style="margin-top:8px"><label class="field" style="flex:1">Point x₀ ${inp('sx0', S.x0)}</label><label class="field" style="flex:1">Integrate from a ${inp('sia', S.ia)}</label><label class="field" style="flex:1">to b ${inp('sib', S.ib)}</label></div>
   <div class="row" style="margin-top:8px"><label class="field" style="flex:1">Taylor order <select class="inp" id="stn">${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option ${k === (+S.tn || 3) ? 'selected' : ''}>${k}</option>`).join('')}</select></label><label class="field" style="flex:1">Check the series at x ${inp('stx', S.tx ?? '', 'x₀ + 0.5')}</label></div>
   <div class="row" style="margin-top:10px"><button class="btn pri" id="sgo">Compute</button><button class="btn" id="splot">Plot f and f′</button></div></div>
-  <div class="card"><h3>Result</h3><div class="res" id="sout">—</div></div></div>`;
+  <div class="card"><h3>Result</h3><div class="res" id="sout">—</div></div>
+  <div class="card"><h3>Antiderivative</h3>
+  <label class="field">f(x) ${inp('sif', S.if || 'x*e^x', 'x^2 * sin(x)')}</label>
+  <div class="row" style="margin-top:10px"><button class="btn pri" id="sigo">Find the antiderivative</button></div>
+  <p class="hint">Power rule, standard forms, u-substitution, by parts, partial fractions and the usual trigonometric integrals. Every answer is checked by differentiating it again, and an integral outside these rules says so instead of guessing.</p>
+  <div class="res" id="siout" style="margin-top:10px">—</div><div class="eout" id="sisteps"></div></div>
+  <div class="card"><h3>Numerical integration</h3>
+  <label class="field">f(x) ${inp('snf', S.nf || 'x^2', 'sin(x)')}</label>
+  <div class="row" style="margin-top:8px"><label class="field" style="flex:1">from a ${inp('sna', S.na ?? 0)}</label><label class="field" style="flex:1">to b ${inp('snb', S.nb ?? 1)}</label><label class="field" style="flex:1">parts n ${inp('snn', S.nn ?? 4)}</label></div>
+  <label class="field" style="margin-top:8px">Rule <select class="inp" id="snm">${(EC.calcint ? EC.calcint.METHODS : [['trap', 'Trapezoid rule']]).map(([k, l]) => `<option value="${k}" ${(S.nm || 'trap') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+  <div class="row" style="margin-top:10px"><button class="btn pri" id="sngo">Work out the sum</button></div>
+  <p class="hint">The partition points and the value of f at each one are printed, so the sum can be written out by hand.</p>
+  <div class="res" id="snout" style="margin-top:10px">—</div><div id="sntable" style="margin-top:10px"></div><div class="eout" id="snsteps"></div></div></div>`;
   const go = () => {
     S.f = $('#sf').value; S.x0 = $('#sx0').value; S.ia = $('#sia').value; S.ib = $('#sib').value; S.tn = +$('#stn').value; S.tx = $('#stx').value; save();
     const o = [];
@@ -96,6 +108,39 @@ calc(){
   };
   $('#sgo').addEventListener('click', go);
   $('#splot').addEventListener('click', () => { const f = $('#sf').value; EC.graph.plot(f); try{ EC.graph.plot(EC.derivative(R.parse(EC.prep(f))).toString()); }catch(e){} EC.go('graph'); });
+  // the steps are printed with the same blocks the formula panels use
+  const stepsHTML = r => EC.sheet && EC.sheet.steps ? EC.sheet.steps(r) : '';
+  const val = t => +EC.evaluate(t);
+  const doInteg = () => {
+    S.if = $('#sif').value; save();
+    const out = $('#siout'), st = $('#sisteps');
+    try {
+      if (!EC.calcint) throw new Error('The calculus engine is not loaded.');
+      const r = EC.calcint.antiderivative(S.if, 'x');
+      out.innerHTML = `∫ ${esc(r.integrand)} dx = <b>${esc(r.html)}</b> + C`;
+      st.innerHTML = stepsHTML(r);
+    } catch (e){ out.innerHTML = `<span class="err">${esc(e.message || e)}</span>`; st.innerHTML = ''; }
+  };
+  const doNum = () => {
+    S.nf = $('#snf').value; S.na = $('#sna').value; S.nb = $('#snb').value; S.nn = $('#snn').value; S.nm = $('#snm').value; save();
+    const out = $('#snout'), tb = $('#sntable'), st = $('#snsteps');
+    try {
+      if (!EC.calcint) throw new Error('The calculus engine is not loaded.');
+      const r = EC.calcint.numeric(S.nf, 'x', val(S.na), val(S.nb), val(S.nn), S.nm);
+      const show = x => esc(fmt.num(N.clean(+(+x).toPrecision(10))));
+      const cell = x => esc(fmt.num(N.clean(+(+x).toPrecision(6))));   // the table keeps to six digits so it fits
+      out.innerHTML = `<b>${esc(r.name)}</b>: ${show(r.total)}` + (r.exact == null ? '' : `   exact ${show(r.exact)}, error ${show(r.error)}`);
+      const rows = r.method === 'mid' ? r.mid.map((m, i) => `<tr><td>${i + 1}</td><td>${cell(r.x[i])}</td><td>${cell(r.x[i + 1])}</td><td>${cell(m)}</td><td>${cell(r.fm[i])}</td></tr>`) : r.x.map((x, i) => `<tr><td>${i}</td><td>${cell(x)}</td><td>${cell(r.fx[i])}</td></tr>`);
+      const head = r.method === 'mid' ? '<th>part</th><th>xᵢ₋₁</th><th>xᵢ</th><th>mᵢ</th><th>f(mᵢ)</th>' : '<th>i</th><th>xᵢ</th><th>f(xᵢ)</th>';
+      tb.innerHTML = `<div class="scroll tw" style="max-height:320px;overflow:auto"><table class="t"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+      st.innerHTML = stepsHTML(r);
+    } catch (e){ out.innerHTML = `<span class="err">${esc(e.message || e)}</span>`; tb.innerHTML = ''; st.innerHTML = ''; }
+  };
+  $('#sigo').addEventListener('click', doInteg);
+  $('#sngo').addEventListener('click', doNum);
+  $('#sif').addEventListener('change', doInteg);
+  ['snf', 'sna', 'snb', 'snn', 'snm'].forEach(k => $('#' + k).addEventListener('change', doNum));
+  doInteg(); doNum();
   go();
 },
 mat(){

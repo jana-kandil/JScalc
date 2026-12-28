@@ -1,7 +1,7 @@
 /* JScalc core: helpers, math engine (rad/deg), numeric methods, formatting. */
 (function(){
 'use strict';
-const EC = window.EC = {};
+const EC = window.EC = window.EC || {};   // the calculus engine (js/calcint.js) is loaded before this file and puts itself here
 EC.$ = (s, r = document) => r.querySelector(s);
 EC.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 EC.esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -267,7 +267,13 @@ function makeFns(){
   }
   function integ(args, M, scope){
     const v = args[1] ? args[1].name : 'x';
-    if (args.length < 4) throw new Error('integ(f, x, a, b): give the integration limits');
+    // no limits: an antiderivative, worked out by the calculus engine (see js/calcint.js)
+    if (args.length < 4){
+      if (!EC.calcint) throw new Error('integ(f, x): the calculus engine is not loaded.');
+      const r = EC.calcint.antiderivative(args[0].toString(), v);
+      EC.lastIntegral = r;
+      return r.text;
+    }
     const c = args[0].compile(), a = val(args[2], scope), b = val(args[3], scope);
     const f = x => { const y = c.evaluate(subScope(scope, v, x)); return typeof y === 'number' ? y : NaN; };
     return N.clean(N.integrate(f, a, b));
@@ -302,6 +308,31 @@ function makeFns(){
     const {left, right} = N.limit(f, a);
     if (Math.abs(left - right) < 1e-5 * Math.max(1, Math.abs(left))) return N.clean(isFinite(left) ? N.limVal(f, a, {left, right}) : left);
     throw new Error(`The limit does not exist: from the left ${F.num(left)}, from the right ${F.num(right)}`);
+  }
+  // numerical integration: the same sums the Calculus panel shows, for typing straight in
+  function numArgs(f, v, a, b, n, scope, c){
+    const g = x => { const y = c.evaluate(subScope(scope, v, x)); return typeof y === 'number' ? y : NaN; };
+    return {g, a: val(a, scope), b: val(b, scope), n: Math.round(val(n, scope))};
+  }
+  function sumArgs(args, M, scope, fname){
+    if (args.length < 4) throw new Error(`${fname}(f, x, a, b, n): give the variable and both limits and the number of parts.`);
+    const v = args[1].name, c = args[0].compile();
+    const {g, a, b, n} = numArgs(args[0], v, args[2], args[3], args[4], scope, c);
+    return {g, a, b, n, v};
+  }
+  function riemann(args, M, scope){
+    const kind = args[5] ? String(args[5].value || args[5].name || 'left') : 'left';
+    const {g, a, b, n} = sumArgs(args, M, scope, 'riemann');
+    const r = EC.calcint.numeric(args[0].toString(), args[1].name, a, b, n, kind);
+    return N.clean(r.total);
+  }
+  function trapz(args, M, scope){
+    const {g, a, b, n} = sumArgs(args, M, scope, 'trapz');
+    return N.clean(EC.calcint.numeric(args[0].toString(), args[1].name, a, b, n, 'trap').total);
+  }
+  function simpson(args, M, scope){
+    const {g, a, b, n} = sumArgs(args, M, scope, 'simpson');
+    return N.clean(EC.calcint.numeric(args[0].toString(), args[1].name, a, b, n, 'simpson').total);
   }
   function par(a, b){ return R.divide(R.multiply(a, b), R.add(a, b)); } // parallel resistors
   function db(x){ return 20 * Math.log10(x); }
@@ -345,8 +376,8 @@ function makeFns(){
   function stdev(...a){ return R.std(...a); }
   function fact(x){ return R.factorial(x); }
   function avg(...a){ return R.mean(...a); }
-  [deriv, integ, solve, lim].forEach(f => f.rawArgs = true);
-  const fns = {deriv, integ, solve, lim, par, db, log, ln, pow, inv, unit, stdev, fact, avg};
+  [deriv, integ, solve, lim, riemann, trapz, simpson].forEach(f => f.rawArgs = true);
+  const fns = {deriv, integ, solve, lim, riemann, trapz, simpson, par, db, log, ln, pow, inv, unit, stdev, fact, avg};
   R.import(fns, {override: true}); D.import(fns, {override: true});
 }
 makeFns();

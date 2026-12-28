@@ -46,7 +46,7 @@ function plain(e){
   if (/determinant is zero/.test(m)) return 'This matrix has no inverse, because its determinant is zero.';
   return m.replace(/\(expected:[^)]*\)/, '').replace(/\(char \d+\)/, '').trim(); }
 // ---------- variables the person defined, and the functions this calculator adds ----------
-const FN = [['par(a, b)', 'two resistors in parallel'], ['db(x)', 'ratio in decibels, 20·log₁₀ x'], ['deriv(f, x)', 'derivative'], ['integ(f, x, a, b)', 'definite integral'], ['solve(f = 0, x)', 'roots of an equation'], ['lim(f, x, a)', 'limit']];
+const FN = [['par(a, b)', 'two resistors in parallel'], ['db(x)', 'ratio in decibels, 20·log₁₀ x'], ['deriv(f, x)', 'derivative'], ['integ(f, x)', 'antiderivative; with a and b, the definite integral'], ['riemann(f, x, a, b, n)', 'Riemann sum: add left, right or midpoint'], ['trapz(f, x, a, b, n)', 'trapezoid rule'], ['simpson(f, x, a, b, n)', 'Simpson’s rule'], ['solve(f = 0, x)', 'roots of an equation'], ['lim(f, x, a)', 'limit']];
 function vars(){ const L = [...EC.scope].filter(([k]) => /^\w+$/.test(k)); $('#cvn').textContent = L.length ? `(${L.length})` : '';
   $('#cvl').innerHTML = `${L.length ? L.map(([k, x]) => `<span class="cvr"><button class="btn sm" data-ins="${esc(k)}${typeof x === 'function' ? '(' : ''}" title="Insert ${esc(k)}">${esc(typeof x === 'function' ? (x.syntax || k) : `${k} = ${String(fmt.any(x)).slice(0, 40)}`)}</button><button class="nb nx" data-vd="${esc(k)}" aria-label="Remove ${esc(k)}">✕</button></span>`).join('') : '<p class="hint">Type <b>R = 4.7</b> or <b>f(x) = x^2</b> to keep a value or a function here.</p>'}<div class="cvf">${FN.map(([f, t]) => `<button class="btn sm" data-ins="${esc(f.replace(/\(.*/, '('))}"><b>${esc(f)}</b> ${esc(t)}</button>`).join('')}</div>`; }
 $('#cvars').addEventListener('click', e => { const a = e.target.closest('[data-ins]'), d = e.target.closest('[data-vd]'); if (a){ const s = inp.selectionStart ?? inp.value.length; inp.value = inp.value.slice(0, s) + a.dataset.ins + inp.value.slice(s); inp.focus(); inp.setSelectionRange(s + a.dataset.ins.length, s + a.dataset.ins.length); inp.dispatchEvent(new Event('input')); } else if (d){ const k = d.dataset.vd, old = EC.scope.get(k); EC.scope.delete(k); vars(); EC.toast(k + ' removed', 'Undo', () => { EC.scope.set(k, old); vars(); }); } });
@@ -62,6 +62,7 @@ function render(){
 function run(){
   const q = inp.value.trim(); if (!q) return;
   let item;
+  EC.lastIntegral = null;
   try{
     const r = EC.evaluate(q);
     if (r !== undefined && typeof r !== 'function') EC.scope.set('ans', r);
@@ -69,6 +70,16 @@ function run(){
     // ∞ and NaN are not answers: say what produced them
     if (typeof r === 'number' && !isFinite(r)) item.err = Number.isNaN(r) ? 'Not a number: 0/0, or ∞ − ∞, has no value. Check for a division by zero.' : 'Division by zero: the answer grows without limit (∞).';
     // an exact answer (a fraction, or √ and π) is the answer; the decimal goes under it
+    // an antiderivative names the rule it used, and says it was checked
+    if (EC.lastIntegral && /integ\s*\(/.test(q)){
+      const g = EC.lastIntegral; EC.lastIntegral = null;
+      const SHORT = [[/^By parts/, 'by parts'], [/^Substitution/, 'u-substitution'], [/^Power rule/, 'power rule'], [/^Partial fractions/, 'partial fractions'],
+        [/^Standard integral/, 'standard form'], [/^Pull out the constant/, 'constant multiple'], [/^Rewrite the trigonometric/, 'trig identity'], [/^Product to sum/, 'product to sum'],
+        [/^Divide first/, 'polynomial division'], [/^Exponential rule/, 'exponential'], [/^Logarithm rule/, 'logarithm'], [/^Square root rule/, 'square root'],
+        [/^Split into terms/, 'term by term'], [/^Multiply out/, 'expand the brackets'], [/^Solve for I/, 'solve for I'], [/^The same integral/, 'the integral returns']];
+      const rules = g.steps.map(t => t[0]).filter(t => !/^(The integral|Answer|Check)/.test(t)).map(t => (SHORT.find(([re]) => re.test(t)) || [, t])[1]).filter((t, i, A) => t !== A[i - 1]);
+      item.x = (item.x || []).concat([['by', rules.join(' → ') || 'standard form'], ['check', 'd/dx = ' + g.integrand + ' ✓']]);
+    }
     if (typeof r === 'number' && isFinite(r)){
       const ex = fmt.sym(r) || fmt.frac(r);
       if (ex && ex.includes('/')){ item.v = fmt.num(r); item.a = ex; item.x = [['≈', fmt.num(r)]].concat(item.x.filter(([k, val]) => val !== ex && !(k === '' && val.includes('/')))); }

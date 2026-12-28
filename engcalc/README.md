@@ -222,12 +222,13 @@ Three screens built from the same worksheet (`js/sheet.js`): pick a problem, loa
 
 - **Calc** explains an error in plain words (which units do not match, which bracket is missing) and lists the variables and functions you defined.
 - **Solve:** when no root is found it offers a range ten times wider; Taylor series of any order up to 8 with the Lagrange remainder and a check at a chosen x.
+- **Calculus** (`js/calcint.js`): the **Antiderivative** card works out an indefinite integral with every step written out — the power rule, standard forms, u-substitution, by parts (including the two-round e^(ax)·sin bx case), partial fractions and the usual trigonometric integrals — and prints the rule it used, then checks the answer by differentiating it. An integral outside those rules says so rather than printing a guess. The **Numerical integration** card does the left, right and midpoint Riemann sums, the trapezoid rule and Simpson's rule with n as an input: it prints h, every partition point with f at that point, the sum put into its formula, and the result against the exact value. `integ(f, x)` in the Calculator returns the same antiderivative, and `riemann(f, x, a, b, n, left|right|mid)`, `trapz(f, x, a, b, n)` and `simpson(f, x, a, b, n)` give the sums there.
 - **Tools:** signed and unsigned range and two's complement steps, 5-variable K-map (two linked maps), measured values against the calculated ones with the error, `.xlsx` export (`js/xlsx.js`), separate electrical quantities, 5-band resistors, thermal voltage at any temperature.
 - **Graph:** the value under the mouse pointer (tap on a phone) and a PNG export. **Logic** and **Solve** have the same Copy / Print bar as the calculators. The keyboard button, or `?`, lists every shortcut.
 
 ## Linear algebra and Practice
 
-- **Linear algebra** (`js/linalg.js`): systems by Gauss–Jordan, back substitution or Cramer, inverse, determinant, LU, Gauss–Seidel; rank, null space, independence, coordinates, projection, Gram–Schmidt; eigenvalues, diagonalization, powers, Markov chains; matrix operations and the Hill cipher. Every row operation is written out, and rational entries stay exact fractions. Grids go up to 6 × 6 and accept a paste from a spreadsheet. **Solve** opens the same matrix or system here with its steps.
+- **Linear algebra** (`js/linalg.js`): systems by Gauss–Jordan, back substitution or Cramer, inverse, determinant, LU, Gauss–Seidel; rank, null space, independence, coordinates, dot, cross, lengths, unit vectors, angle, projection, Gram–Schmidt; eigenvalues, diagonalization, powers, Markov chains; matrix operations and the Hill cipher. Every row operation is written out, and rational entries stay exact fractions. Grids go up to 6 × 6 and accept a paste from a spreadsheet. **Solve** opens the same matrix or system here with its steps.
 - **Practice** (`js/practgen.js`, `js/practice.js`): new numbers for any calculator item, matrix problem or one of 13 circuits. The answer is marked within 2 % (prefixes such as `4.7k` work) with a hint for a wrong sign or power of ten; the worked steps open on request, and a score is kept per topic on the device. A first try is what counts.
 
 ## Mobile Robots ("Robots" screen)
@@ -335,6 +336,7 @@ Code: `js/ino-cc.js` (compiler), `js/ino-rt.js` (Uno runtime, libraries, 5×7 fo
 ## Tests
 
 ```
+node tests/calcint.test.js # antiderivatives against their textbook answers and by differentiating them back; every numerical rule against values worked out by hand
 node tests/linalg.test.js # matrices against their definitions, and Practice marking
 node tests/calcs.test.js  # materials, electrical, mechatronics and machine calculators
 node tests/mech.test.js   # machine design vs. the lecture answers (163 checks)
