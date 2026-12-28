@@ -86,5 +86,20 @@ no('1/x', -1, 1, 4, 'trap', 'a point outside the domain');
 no('x^2', 1, 0, 4, 'trap', 'the limits the wrong way round');
 no('x^2', 0, 1, 5000, 'trap', 'an n above the cap');
 
+/* ---------- the reading of the input, and the written working ---------- */
+const same = (f, F) => { const r = does(f, 'the integral'); if (r) sameUpToConstant(r.text, F, f); };
+same('log(x)', '(x*ln(x)-x)/ln(10)'); same('x*log(x)', '(x^2*ln(x)/2-x^2/4)/ln(10)'); same('log(x, 2)', '(x*ln(x)-x)/ln(2)'); same('log10(x)', '(x*ln(x)-x)/ln(10)');
+same('exp(x)*sin(x)', 'e^x*(sin(x)-cos(x))/2'); same('2^x', '2^x/ln(2)'); same('π*x', 'pi*x^2/2');
+same('ln(x)/x', 'ln(x)^2/2'); same('e^x/(1+e^x)', 'ln(1+e^x)'); same('cos(x)/(1+sin(x))', 'ln(1+sin(x))'); same('sec(x)*tan(x)', 'sec(x)'); same('1/(x*ln(x))', 'ln(abs(ln(x)))');
+same('ln(x)^2', 'x*(ln(x)^2-2ln(x)+2)'); same('1/sqrt(9-x^2)', 'asin(x/3)'); same('x*e^(x^2)', 'e^(x^2)/2'); same('ln(x)/x + x*log(x)', 'ln(x)^2/2+(x^2*ln(x)/2-x^2/4)/ln(10)');
+ok(/^a\*x\^2\/2$/.test((does('a*x', 'a letter is a constant') || {}).text), 'a*x integrates to a x²/2');
+near(T('log(x)', 1, 10, 200, 'simpson').total, (10 * Math.log(10) - 9) / Math.log(10), 'log is base 10 in the sums');
+const words = f => CI.antiderivative(f, 'x').steps.map(s => s[1].join(' ')).join(' ').replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<[^>]+>|\s/g, '');
+ok(words('e^(2x)*cos(x)').includes('(2cos(x)+1sin(x))/5'), 'by parts twice, cos: the solved line'); ok(words('e^(3x)*sin(2x)').includes('(3sin(2·x)−2cos(2·x))/13'), 'by parts twice, sin: the solved line');
+near(T('x^2', 0, 1, 4, 'midpoint').total, 0.328125, '“midpoint” is the midpoint sum');
+ok(T('1/(x-0.3)', 0, 1, 4, 'trap').exact === null, 'no exact value across an asymptote'); near(T('sqrt(x)', 0, 1, 4, 'trap').exact, 2 / 3, 'exact value with a steep end', 1e-9);
+ok(T('x^2', 0, 1, 2, 'simpson').formula === '(h/3) [f(x₀) + 4f(x₁) + f(x₂)]', 'the formula for two parts');
+no('x^2', 0, 1, 4, 'foo', 'an unknown kind of sum'); no('x^2', 0, 1, 2.5, 'trap', 'n = 2.5'); refuses('"<img>"*x', 'text'); refuses('x < 3', 'a comparison'); refuses(' ', 'nothing typed');
+
 console.log(`calcint: ${n - bad}/${n} checks passed`);
 process.exit(bad ? 1 : 0);

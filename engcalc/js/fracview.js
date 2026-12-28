@@ -67,7 +67,9 @@ function fracHTML(src){
     if (/[−-]/.test(s[i])){ sign = s[i]; i++; }
     let x;
     if (s[i] === '(' || s[i] === '['){ const c = s[i], close = c === '(' ? ')' : ']'; i++; const inner = seq(close); const closed = s[i] === close; if (closed) i++; x = {k: 'grp', h: esc(c) + join(inner) + (closed ? esc(close) : ''), inner: join(inner), br: c, t: c + text(inner) + (closed ? close : '')}; }
-    else { let j = i; while (j < s.length && OP.test(s[j])) j++; const t = s.slice(i, j); i = j; x = {k: 'atom', h: esc(t), t}; }
+    else { let j = i; while (j < s.length && OP.test(s[j])) j++; const t = s.slice(i, j); i = j; x = {k: 'atom', h: esc(t), t};
+      // a function under the line keeps its brackets: 1/ln(10), 1/log10(x), 1/f(x)
+      if (s[i] === '(' && /^(?:[A-Za-z]{2,}\d*|[fgh])$/.test(t)){ i++; const inner = seq(')'), closed = s[i] === ')'; if (closed) i++; x = {k: 'atom', h: x.h + '(' + join(inner) + (closed ? ')' : ''), t: t + '(' + text(inner) + (closed ? ')' : '')}; } }
     // a power written after it belongs to it: 1/x^2 is 1 over x², not (1/x)²
     for (;;){ let j = i; while (s[j] === ' ') j++;
       if (s[j] !== '^') break;

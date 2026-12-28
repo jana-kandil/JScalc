@@ -310,28 +310,22 @@ function makeFns(){
     throw new Error(`The limit does not exist: from the left ${F.num(left)}, from the right ${F.num(right)}`);
   }
   // numerical integration: the same sums the Calculus panel shows, for typing straight in
-  function numArgs(f, v, a, b, n, scope, c){
-    const g = x => { const y = c.evaluate(subScope(scope, v, x)); return typeof y === 'number' ? y : NaN; };
-    return {g, a: val(a, scope), b: val(b, scope), n: Math.round(val(n, scope))};
-  }
   function sumArgs(args, M, scope, fname){
-    if (args.length < 4) throw new Error(`${fname}(f, x, a, b, n): give the variable and both limits and the number of parts.`);
-    const v = args[1].name, c = args[0].compile();
-    const {g, a, b, n} = numArgs(args[0], v, args[2], args[3], args[4], scope, c);
-    return {g, a, b, n, v};
+    if (args.length < 5) throw new Error(`${fname}(f, x, a, b, n): give the variable and both limits and the number of parts.`);
+    return {a: val(args[2], scope), b: val(args[3], scope), n: val(args[4], scope)};
   }
   function riemann(args, M, scope){
     const kind = args[5] ? String(args[5].value || args[5].name || 'left') : 'left';
-    const {g, a, b, n} = sumArgs(args, M, scope, 'riemann');
+    const {a, b, n} = sumArgs(args, M, scope, 'riemann');
     const r = EC.calcint.numeric(args[0].toString(), args[1].name, a, b, n, kind);
     return N.clean(r.total);
   }
   function trapz(args, M, scope){
-    const {g, a, b, n} = sumArgs(args, M, scope, 'trapz');
+    const {a, b, n} = sumArgs(args, M, scope, 'trapz');
     return N.clean(EC.calcint.numeric(args[0].toString(), args[1].name, a, b, n, 'trap').total);
   }
   function simpson(args, M, scope){
-    const {g, a, b, n} = sumArgs(args, M, scope, 'simpson');
+    const {a, b, n} = sumArgs(args, M, scope, 'simpson');
     return N.clean(EC.calcint.numeric(args[0].toString(), args[1].name, a, b, n, 'simpson').total);
   }
   function par(a, b){ return R.divide(R.multiply(a, b), R.add(a, b)); } // parallel resistors

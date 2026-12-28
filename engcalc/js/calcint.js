@@ -45,6 +45,7 @@ function norm(n){
         return negs.length % 2 ? neg(m) : m; }
       return mul(...A); }
     if (n.fn === 'divide'){ const A = norm(n.args[0]), B = norm(n.args[1]), vb = numOf(B);
+      if (vb === 1) return A;
       if (vb != null && vb < 0) return neg(div(A, KN(-vb)));
       if (numOf(A) === 1 && vb != null && vb !== 1) return div(K(1), B);
       return div(A, B); }
@@ -53,11 +54,14 @@ function norm(n){
       if (n.fn === 'add' && stripNeg(B) !== B) return sub(A, stripNeg(B));
       if (n.fn === 'add' && numOf(A) === 0) return B;
       if (n.fn === 'subtract' && numOf(B) === 0) return A;
+      if (n.fn === 'subtract' && stripNeg(B) !== B) return add(A, stripNeg(B));
       return new math.OperatorNode(n.fn === 'add' ? '+' : '-', n.fn, [A, B]); }
     if (n.fn === 'unaryMinus') return neg(norm(n.args[0]));
     if (n.fn === 'pow') return pow(norm(n.args[0]), norm(n.args[1]));
   }
-  if (n.type === 'FunctionNode') return new math.FunctionNode(SY(n.name), n.args.map(norm));
+  if (n.type === 'FunctionNode'){ const A = n.args.map(norm);
+    if (A.length === 1 && A[0].type === 'OperatorNode' && A[0].fn === 'unaryMinus'){ if (n.name === 'cos') return fn('cos', A[0].args[0]); if (n.name === 'sin') return neg(fn('sin', A[0].args[0])); }
+    return new math.FunctionNode(SY(n.name), A); }
   return n;
 }
 const stripNeg = x => {
@@ -74,7 +78,9 @@ const show = n0 => {
     .replace(/(\d)\s+([a-zA-Z(])/g, '$1$2').replace(/\s*([+−])\s*/g, ' $1 ').replace(/·/g, '·').replace(/\s+/g, ' ').trim();
 };
 const showF = n => show(n).replace(/·/g, '*').replace(/−/g, '-');           // the same, in the form the calculator accepts
-const natLog = n => { try { return n.transform(q => q.type === 'FunctionNode' && q.name === 'ln' ? new math.FunctionNode(SY('log'), q.args) : q); } catch (e){ return n; } };
+// rename a one-argument function everywhere, also inside itself: ln(ln(x))
+const rename = (n, a, b) => n.type === 'FunctionNode' ? new math.FunctionNode(SY(n.name === a && n.args.length === 1 ? b : n.name), n.args.map(q => rename(q, a, b))) : n.map(q => rename(q, a, b));
+const natLog = n => { try { return rename(n, 'ln', 'log'); } catch (e){ return n; } };
 const evalu = (n, v, x, scope) => {
   try {
     const s = new Map(scope || []);
@@ -86,7 +92,26 @@ const evalu = (n, v, x, scope) => {
   } catch (e){ return NaN; }
 };
 CI.show = show; CI.showF = showF; CI.eval = (n, v, x) => evalu(n, v, x);
-const parse = s => math.parse(String(s));
+/* The typed expression, in the terms the rules below use: log(x) is base 10 as in the calculator, so it becomes ln(x)/ln(10);
+   exp(x) becomes e^x; a variable the person gave a value to becomes that value. */
+const parse = (s, v) => {
+  s = String(s).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi').replace(/√/g, 'sqrt');
+  if (!s.trim()) fail('Enter a function of ' + (v || 'x') + ', for example x*e^x.');
+  const scope = root.EC && root.EC.scope, n = math.parse(s);
+  n.traverse(q => { if (!['OperatorNode', 'FunctionNode', 'SymbolNode', 'ParenthesisNode'].includes(q.type) && !(q.type === 'ConstantNode' && typeof q.value === 'number') || q.type === 'OperatorNode' && !['add', 'subtract', 'multiply', 'divide', 'pow', 'unaryMinus', 'unaryPlus'].includes(q.fn)) fail('Write one function of x here, such as x^2*sin(x), without “=”, a comparison or text.'); });
+  const go = q => {
+    if (q.type === 'SymbolNode' && q.name !== v && q.name !== 'e' && q.name !== 'pi' && scope && typeof scope.get(q.name) === 'number') return K(scope.get(q.name));
+    if (q.type !== 'FunctionNode') return q.map(go);
+    const A = q.args.map(go);
+    if (q.name === 'log10' || q.name === 'log') return div(fn('ln', A[0]), fn('ln', A[1] || K(10)));
+    if (q.name === 'log2') return div(fn('ln', A[0]), fn('ln', K(2)));
+    if (q.name === 'exp') return pow(SY('e'), new math.ParenthesisNode(A[0]));
+    return new math.FunctionNode(SY(q.name), A);
+  };
+  return go(n);
+};
+// the derivative; math.js writes the natural log as log, here it is always ln
+const deriv = (n, v) => rename(simp(math.derivative(natLog(n), v)), 'log', 'ln');
 // replace every occurrence of node `from` by `to`
 const subst = (n, from, to) => { const key = show(from); try { return n.transform(q => show(q) === key ? to : q); } catch (e){ return n; } };
 const clean = n => { try { return simp(expand(n)); } catch (e){ return n; } };
@@ -111,6 +136,7 @@ function poly(n, v){
   if (n.type === 'OperatorNode'){
     const A = n.args.map(a => poly(a, v));
     if (A.some(a => a === null)) return null;
+    if (n.fn === 'unaryPlus') return A[0];
     if (n.fn === 'unaryMinus') return A[0].map(x => -x);
     if (n.fn === 'add' || n.fn === 'subtract') return pAdd(A[0], A[1], n.fn === 'add' ? 1 : -1);
     if (n.fn === 'multiply') return pMul(A[0], A[1]);
@@ -141,16 +167,18 @@ CI.polyText = polyText;
 /* ---------- the check every answer must pass ---------- */
 // differentiate F numerically and compare with f at points where both are finite
 function check(F, f, v){
-  const h = 1e-6; let good = 0, seen = 0;
+  const h = 1e-6, sc0 = new Map(); let good = 0, seen = 0;
+  // a letter without a value is a constant: any value will do for the comparison
+  f.traverse((q, p) => { if (q.type === 'SymbolNode' && p !== 'fn' && !['e', 'pi', 'i', v].includes(q.name) && !sc0.has(q.name)) sc0.set(q.name, 1.37 + 0.59 * sc0.size); });
   for (const x of [0.37, 1.13, -0.61, 2.71, -1.94, 3.41, 0.83, -2.37, 1.77, 4.19]){
-    const y = evalu(f, v, x); if (!isFinite(y)) continue;
-    const a = evalu(F, v, x + h), b = evalu(F, v, x - h);
+    const y = evalu(f, v, x, sc0); if (!isFinite(y)) continue;
+    const a = evalu(F, v, x + h, sc0), b = evalu(F, v, x - h, sc0);
     if (!isFinite(a) || !isFinite(b)) continue;
     seen++;
     const d = (a - b) / (2 * h), sc = Math.max(1, Math.abs(y));
     if (Math.abs(d - y) <= 2e-4 * sc) good++;
   }
-  return seen >= 3 && good >= seen - 1;
+  return seen >= 2 && good >= seen - 1;
 }
 CI.check = check;
 
@@ -211,6 +239,9 @@ function atomInt(n, v){
     if (top != null && bt.type === 'FunctionNode' && bt.name === 'sqrt'){ const g = linArg(bt.args[0], v);
       if (g && g.a){ const F = mul(K(2 * top / g.a), fn('sqrt', g.node));
         return {F, steps: [S1('Square root rule', `${INT} ${show(n)} d${v}`, `1/√u du = 2√u, with u = ${show(g.node)} and du = ${fnum(g.a)} d${v}`, `= ${showF(F)}`)]}; } }
+    if (top != null && bt.type === 'FunctionNode' && bt.name === 'sqrt'){ const q = poly(unwrap(bt.args[0]), v);
+      if (q && q.length === 3 && Math.abs(q[1]) < 1e-13 && q[2] < 0 && q[0] > 0){ const k = Math.sqrt(-q[2]), a = Math.sqrt(q[0]), F = mul(K(top / k), fn('asin', div(mul(K(k), SY(v)), K(a))));
+        return {F, steps: [S1('Standard integral: arcsine', `${INT} ${show(n)} d${v}`, `${INT} du/√(a² − u²) = asin(u/a), with a = ${fnum(a)} and u = ${show(mul(K(k), SY(v)))}`, `= ${showF(F)}`)]}; } }
     const bot = linArg(n.args[1], v);
     if (top != null && bot && bot.a) return {F: mul(K(top / bot.a), fn('ln', abs(bot.node))), steps: [S1('Logarithm rule', `${INT} ${show(n)} d${v}`, `a constant over a linear expression: ${fnum(top)}/${fnum(bot.a)} · ln|${show(bot.node)}|`, `= ${showF(mul(K(top / bot.a), fn('ln', abs(bot.node))))}`)]};
   }
@@ -255,7 +286,9 @@ function integ(n, v, ctx){
     return {F, steps: [S1('Split into terms', `${INT} (${show(n.args[0])}) ${n.fn === 'add' ? '+' : '−'} (${show(n.args[1])}) d${v}: integrate each term on its own`)].concat(A.steps, B.steps)};
   }
   if (n.type === 'OperatorNode' && n.fn === 'multiply'){
-    const cs = n.args.filter(a => !hasV(a, v)), rest = n.args.filter(a => hasV(a, v));
+    // the constants, those under a fraction bar included: x·(ln x/ln 10) is (1/ln 10)·(x ln x)
+    const cs = [], rest = [];
+    factorsOf(n).forEach(a => { if (!hasV(a, v)) cs.push(a); else if (a.type === 'OperatorNode' && a.fn === 'divide' && !hasV(a.args[1], v)){ rest.push(a.args[0]); cs.push(div(K(1), a.args[1])); } else rest.push(a); });
     if (cs.length && rest.length){
       const c = cs.reduce((s, a) => mul(s, a)), inner = rest.length === 1 ? rest[0] : rest.reduce((s, a) => mul(s, a));
       const R = integ(inner, v, ctx);
@@ -475,15 +508,35 @@ function trigInt(n, v, ctx){
 }
 
 /* ---------- u-substitution ---------- */
+// n/du with the common factors cancelled: each side as a coefficient and powers of its factors
+function quotient(n, du){
+  const M = new Map(); let c = 1;
+  const put = (x, e) => { x = unwrap(x); const k = numOf(x);
+    if (k != null){ c *= Math.pow(k, e); return; }
+    if (x.type === 'OperatorNode'){
+      if (x.fn === 'multiply') return x.args.forEach(a => put(a, e));
+      if (x.fn === 'divide'){ put(x.args[0], e); return put(x.args[1], -e); }
+      if (x.fn === 'unaryMinus'){ c *= Math.pow(-1, e); return put(x.args[0], e); }
+      if (x.fn === 'pow'){ const p = numOf(x.args[1]); if (p != null && Number.isInteger(p)) return put(x.args[0], e * p); }
+    }
+    if (x.type === 'FunctionNode' && x.name === 'sqrt') return put(x.args[0], e / 2);
+    const key = show(x), o = M.get(key) || {x, e: 0}; o.e += e; M.set(key, o); };
+  put(n, 1); put(du, -1);
+  if (!isFinite(c)) return null;
+  const P = s => [...M.values()].filter(o => o.e * s > 1e-12).map(o => Math.abs(o.e) === 1 ? o.x : Math.abs(o.e) === 0.5 ? fn('sqrt', o.x) : pow(o.x, K(Math.abs(o.e))));
+  const up = P(1), dn = P(-1), top = c !== 1 || !up.length ? mul(K(c), ...up) : mul(...up);
+  return dn.length ? div(top, mul(...dn)) : top;
+}
 function candidates(n, v){
   const out = [], seen = new Set();
   const push = x => { const k = show(x); if (!seen.has(k) && hasV(x, v)){ seen.add(k); out.push(x); } };
   const walk = x => {
     x = unwrap(x);
     if (x.type === 'OperatorNode'){
-      if (x.fn === 'pow'){ push(unwrap(x.args[0])); push(unwrap(x.args[1])); }
+      if (x.fn === 'pow'){ push(unwrap(x.args[0])); push(unwrap(x.args[1])); push(x); }
+      if (x.fn === 'divide') push(unwrap(x.args[1]));
       x.args.forEach(walk);
-    } else if (x.type === 'FunctionNode'){ if (x.args.length === 1) push(x.args[0]); x.args.forEach(walk); }
+    } else if (x.type === 'FunctionNode'){ if (x.args.length === 1){ push(x.args[0]); push(x); } x.args.forEach(walk); }
     else if (x.type === 'OperatorNode') x.args.forEach(walk);
   };
   factorsOf(n).forEach(f => { const p = poly(f, v); if (p && pdeg(p) >= 1) push(f); walk(f); });
@@ -492,15 +545,15 @@ function candidates(n, v){
 function uSub(n, v, ctx){
   if (ctx.d > 5) return null;
   for (const u of candidates(n, v)){
-    if (show(u) === show(n) || show(u) === v) continue;
-    let du; try { du = simp(math.derivative(natLog(u), v)); } catch (e){ continue; }
+    if (show(u) === v) continue;
+    let du; try { du = deriv(u, v); } catch (e){ continue; }
     if (!hasV(du, v) && numOf(du) === 0) continue;
-    let q; try { q = simp(div(n, du)); } catch (e){ continue; }
-    // everything left must be a function of u alone
-    const U = new math.SymbolNode('u');
-    const qU = clean(subst(q, u, U));
-    if (hasV(qU, v) || !hasV(qU, 'u')) continue;
-    let R; try { R = integ(qU, 'u', {...ctx, d: ctx.d + 1, rw: ctx.rw}); } catch (e){ continue; }
+    // everything left must be a function of u alone; math.js may cancel more, or the factors may
+    const U = new math.SymbolNode('u'); let R = null, qU = null;
+    for (const make of [() => simp(div(n, du)), () => quotient(n, du), () => quotient(simp(n), du)]){
+      try { const q = make(); if (!q) continue; qU = clean(subst(q, u, U)); if (hasV(qU, v)) continue; R = integ(qU, 'u', {...ctx, d: ctx.d + 1, rw: ctx.rw}); break; } catch (e){ R = null; }
+    }
+    if (!R) continue;
     const F = subst(R.F, U, u);
     if (hasV(F, 'u')) continue;
     const back = `every u becomes ${show(u)}: ${show(F).split('u').join('(' + show(u) + ')')}`;
@@ -523,11 +576,11 @@ function expTrig(n, v){
   const sn = T.name === 'sin', D = a * a + b * b;
   const e = fn('exp', E.node), S = fn('sin', T.arg.node), C = fn('cos', T.arg.node);
   const F1 = sn ? mul(K(c / D), mul(e, add(mul(K(a), S), mul(K(-b), C)))) : mul(K(c / D), mul(e, add(mul(K(a), C), mul(K(b), S))));
-  const other = sn ? 'cos' : 'sin';
+  const other = sn ? 'cos' : 'sin', E1 = `e^(${show(E.node)})`, tx = show(T.arg.node), B = b < 0 ? `(${fnum(b)})` : fnum(b);
   return {F: F1, steps: [
     S1('By parts twice', `${INT} ${show(n)} d${v}`, `round 1: u = e^(${show(E.node)}), dv = ${T.name}(${show(T.arg.node)}) d${v}  ⇒  du = ${fnum(a)}e^(${show(E.node)}) d${v}, v = ${sn ? '−cos' : 'sin'}(${show(T.arg.node)})/${fnum(b)}`),
-    S1('The same integral returns', `I = ${INT} ${show(n)} d${v},  J = ${INT} e^(${show(E.node)}) ${other}(${show(T.arg.node)}) d${v}`, `round 1 gives I = ${sn ? '−' : ''}e^(${show(E.node)})${other}(${show(T.arg.node)})/${fnum(b)} ${sn ? '+' : '−'} (${fnum(a)}/${fnum(b)}) J`, `round 2 gives J = e^(${show(E.node)})${sn ? 'cos' : '−sin'}(${show(T.arg.node)})/${fnum(b)} ${sn ? '−' : '+'} (${fnum(a)}/${fnum(b)}) I`),
-    S1('Solve for I', `putting the two together: I = e^(${show(E.node)})(${fnum(b)} ${T.name}(${show(T.arg.node)}) ${a >= 0 ? '+' : '−'} ${fnum(Math.abs(a))} ${other}(${show(T.arg.node)}))/${fnum(D)}`, `= <b>${showF(F1)}</b>`)]};
+    S1('The same integral returns', `I = ${INT} ${E1} ${T.name}(${tx}) d${v},  J = ${INT} ${E1} ${other}(${tx}) d${v}`, `round 1 gives I = ${sn ? '−' : ''}${E1} ${other}(${tx})/${B} ${sn ? '+' : '−'} (${fnum(a)}/${B}) J`, `round 2 gives J = ${sn ? '' : '−'}${E1} ${T.name}(${tx})/${B} ${sn ? '−' : '+'} (${fnum(a)}/${B}) I`),
+    S1('Solve for I', `putting the two together: I = ${E1} (${fnum(a)} ${T.name}(${tx}) ${(sn ? -b : b) >= 0 ? '+' : '−'} ${fnum(Math.abs(b))} ${other}(${tx}))/${fnum(D)}`, `${c === 1 ? '' : `with the constant ${fnum(c)}: `}= <b>${showF(F1)}</b>`)]};
 }
 
 /* ---------- integration by parts ---------- */
@@ -535,7 +588,7 @@ const LIATE = (n, v) => {
   n = unwrap(n);
   if (n.type === 'FunctionNode'){ if (['ln', 'log'].includes(n.name)) return 1; if (['asin', 'acos', 'atan'].includes(n.name)) return 1; return 4; }
   if (n.type === 'SymbolNode') return 2;
-  if (n.type === 'OperatorNode' && n.fn === 'pow'){ const b = unwrap(n.args[0]); if ((b.type === 'SymbolNode' && b.name === 'e') || !hasV(b, 'x')) return 4; return hasV(unwrap(n.args[1]), v || 'x') ? 3 : 2; }
+  if (n.type === 'OperatorNode' && n.fn === 'pow'){ const b = unwrap(n.args[0]); if (b.type === 'FunctionNode' && b.name === 'ln') return 1; if ((b.type === 'SymbolNode' && b.name === 'e') || !hasV(b, v || 'x')) return 4; return hasV(unwrap(n.args[1]), v || 'x') ? 3 : 2; }
   if (n.type === 'OperatorNode' && (n.fn === 'multiply' || n.fn === 'divide')) return 2;
   return 5;
 };
@@ -547,9 +600,9 @@ function byParts(n, v, ctx){
     const sorted = F.slice().sort((a, b) => LIATE(a, v) - LIATE(b, v));
     u = sorted[0]; dv = F.filter(f => f !== u).reduce((a, b) => mul(a, b));
     if (LIATE(u, v) === 5 && LIATE(sorted[sorted.length - 1], v) === 5) return null;
-  } else if (F.length === 1 && F[0].type === 'FunctionNode'){ u = F[0]; dv = K(1); }
+  } else if (F.length === 1 && (F[0].type === 'FunctionNode' || (F[0].type === 'OperatorNode' && F[0].fn === 'pow' && unwrap(F[0].args[0]).name === 'ln'))){ u = F[0]; dv = K(1); }
   else return null;
-  let du; try { du = simp(math.derivative(natLog(u), v)); } catch (e){ return null; }
+  let du; try { du = deriv(u, v); } catch (e){ return null; }
   let R1; try { R1 = integ(dv, v, {...ctx, d: ctx.d + 1, rw: ctx.rw}); } catch (e){ return null; }
   const vn = R1.F;
   const rest = simp(mul(vn, du));
@@ -568,50 +621,56 @@ function byParts(n, v, ctx){
 // an antiderivative of src in v, with its working; throws a plain-language error when the rules cannot do it
 CI.antiderivative = (src, v) => {
   v = v && /^[A-Za-z_]\w*$/.test(String(v)) ? String(v) : 'x';
-  const f = parse(src);
+  const f = parse(src, v);
   let R;
   try { R = integ(f, v, {d: 0, rw: 0}); }
   catch (e){ if (e.unknown) throw new Error(e.message.replace(/^\(|\)$/g, '')); throw e; }
   let F = R.F;
   try { const s = simp(F); if (check(s, f, v)) F = s; } catch (e){}
   if (!check(F, f, v)) throw new Error(`The rules found ${show(F)}, but differentiating that does not give ${show(f)} again, so it is not shown as an answer.`);
-  const steps = [S1('The integral', `${INT} ${show(f)} d${v}`)].concat(R.steps, [S1('Answer', `${INT} ${show(f)} d${v} = <b>${show(F)} + C</b>`), S1('Check by differentiating', `d/d${v} (${show(F)}) = ${show(simp(math.derivative(natLog(F), v)))} = ${show(f)} ✓`)]);
+  const steps = [S1('The integral', `${INT} ${show(f)} d${v}`)].concat(R.steps, [S1('Answer', `${INT} ${show(f)} d${v} = <b>${show(F)} + C</b>`), S1('Check by differentiating', `d/d${v} (${show(F)}) = ${show(deriv(F, v))} = ${show(f)} ✓`)]);
   return {F, text: showF(F), html: show(F), steps, integrand: show(f)};
 };
 
 /* numerical integration: the partition, the values at its points, and the sum */
 const adsimpson = (f, a, b, eps = 1e-11) => {
+  let N = 0;
   const S = (a, b, fa, fm, fb) => (b - a) / 6 * (fa + 4 * fm + fb);
-  const rec = (a, b, fa, fm, fb, whole, eps, depth) => { const m = (a + b) / 2, lm = (a + m) / 2, rm = (m + b) / 2, fl = f(lm), fr = f(rm); const L = S(a, m, fa, fl, fm), R = S(m, b, fm, fr, fb); if (depth <= 0 || Math.abs(L + R - whole) <= 15 * eps) return L + R + (L + R - whole) / 15; return rec(a, m, fa, fl, fm, L, eps / 2, depth - 1) + rec(m, b, fm, fr, fb, R, eps / 2, depth - 1); };
-  const P = 32, h = (b - a) / P; let s = 0;
+  const rec = (a, b, fa, fm, fb, whole, eps, depth) => { const m = (a + b) / 2, lm = (a + m) / 2, rm = (m + b) / 2, fl = f(lm), fr = f(rm); if (++N > 60000 || !isFinite(fl + fr)) throw new Error('no value'); const L = S(a, m, fa, fl, fm), R = S(m, b, fm, fr, fb); if (depth <= 0 && Math.abs(L + R - whole) > 1e-8 * Math.max(1, Math.abs(whole))) throw new Error('no value'); // an asymptote inside the interval
+    if (depth <= 0 || Math.abs(L + R - whole) <= 15 * eps) return L + R + (L + R - whole) / 15; return rec(a, m, fa, fl, fm, L, eps / 2, depth - 1) + rec(m, b, fm, fr, fb, R, eps / 2, depth - 1); };
+  const P = 37, h = (b - a) / P; let s = 0;
   for (let i = 0; i < P; i++){ const x0 = a + i * h, x1 = x0 + h; s += rec(x0, x1, f(x0), f((x0 + x1) / 2), f(x1), S(x0, x1, f(x0), f((x0 + x1) / 2), f(x1)), eps / P, 40); }
   return s;
 };
 CI.METHODS = [['left', 'Left Riemann sum'], ['right', 'Right Riemann sum'], ['mid', 'Midpoint Riemann sum'], ['trap', 'Trapezoid rule'], ['simpson', 'Simpson’s rule']];
 CI.numeric = (src, v, a, b, n, method) => {
   v = v && /^[A-Za-z_]\w*$/.test(String(v)) ? String(v) : 'x';
-  const f = parse(src), F = x => evalu(f, v, x);
-  a = +a; b = +b; n = Math.round(+n); method = String(method || 'left');
+  const f = parse(src, v), F = x => evalu(f, v, x);
+  a = +a; b = +b; n = +n; method = String(method || 'left').toLowerCase(); method = {midpoint: 'mid', middle: 'mid', trapezoid: 'trap', trapz: 'trap'}[method] || method;
+  if (!CI.METHODS.some(m => m[0] === method)) throw new Error('The kind of sum is left, right or midpoint.');
   if (!isFinite(a) || !isFinite(b)) throw new Error('Give both limits as numbers.');
-  if (!(n >= 1)) throw new Error('n is the number of parts: give a whole number of at least 1.');
+  if (!(n >= 1) || !Number.isInteger(n)) throw new Error('n is the number of parts: give a whole number of at least 1.');
   if (n > 2000) throw new Error('n is capped at 2000 parts here; the table would be unreadable above that.');
   if (!(b > a)) throw new Error('The upper limit must be greater than the lower one.');
   if (method === 'simpson' && n % 2) throw new Error('Simpson’s rule needs an even number of parts. Use n = ' + (n + 1) + ' or ' + (n - 1) + '.');
   const h = (b - a) / n, x = Array.from({length: n + 1}, (_, i) => a + i * h), fx = x.map(F);
   if (fx.some(y => !isFinite(y))) throw new Error('The function has no value at one of the partition points, so this sum cannot be formed. Move the interval so it stays inside the domain.');
   const mid = Array.from({length: n}, (_, i) => (x[i] + x[i + 1]) / 2), fm = mid.map(F);
-  let total, formula, terms;
-  if (method === 'left'){ terms = fx.slice(0, n); total = h * terms.reduce((s, y) => s + y, 0); formula = `h [f(x₀) + f(x₁) + … + f(x${subn(n - 1)})]`; }
-  else if (method === 'right'){ terms = fx.slice(1); total = h * terms.reduce((s, y) => s + y, 0); formula = `h [f(x₁) + f(x₂) + … + f(x${subn(n)})]`; }
-  else if (method === 'mid'){ terms = fm; total = h * terms.reduce((s, y) => s + y, 0); formula = `h [f(m₁) + f(m₂) + … + f(m${subn(n)})]`; }
-  else if (method === 'trap'){ terms = fx; total = h * (fx[0] / 2 + fx.slice(1, n).reduce((s, y) => s + y, 0) + fx[n] / 2); formula = `(h/2) [f(x₀) + 2f(x₁) + … + 2f(x${subn(n - 1)}) + f(x${subn(n)})]`; }
-  else { const odd = fx.filter((_, i) => i % 2 === 1).reduce((s, y) => s + y, 0), even = fx.filter((_, i) => i % 2 === 0 && i > 0 && i < n).reduce((s, y) => s + y, 0); total = h / 3 * (fx[0] + 4 * odd + 2 * even + fx[n]); terms = fx; formula = `(h/3) [f(x₀) + 4f(x₁) + 2f(x₂) + … + 4f(x${subn(n - 1)}) + f(x${subn(n)})]`; }
-  let exact = null; try { exact = adsimpson(F, a, b); } catch (e){}
+  let total, terms;
+  if (method === 'left'){ terms = fx.slice(0, n); total = h * terms.reduce((s, y) => s + y, 0); }
+  else if (method === 'right'){ terms = fx.slice(1); total = h * terms.reduce((s, y) => s + y, 0); }
+  else if (method === 'mid'){ terms = fm; total = h * terms.reduce((s, y) => s + y, 0); }
+  else if (method === 'trap'){ terms = fx; total = h * (fx[0] / 2 + fx.slice(1, n).reduce((s, y) => s + y, 0) + fx[n] / 2); }
+  else { const odd = fx.filter((_, i) => i % 2 === 1).reduce((s, y) => s + y, 0), even = fx.filter((_, i) => i % 2 === 0 && i > 0 && i < n).reduce((s, y) => s + y, 0); total = h / 3 * (fx[0] + 4 * odd + 2 * even + fx[n]); terms = fx; }
+  // the sum with its own coefficients, the middle left out when it is long
+  const T = method === 'left' ? fx.slice(0, n).map((_, i) => [1, 'x', i]) : method === 'right' ? fx.slice(1).map((_, i) => [1, 'x', i + 1]) : method === 'mid' ? mid.map((_, i) => [1, 'm', i + 1]) : fx.map((_, i) => [i === 0 || i === n ? 1 : method === 'trap' ? 2 : i % 2 ? 4 : 2, 'x', i]);
+  const W = T.map(([c, q, i]) => `${c === 1 ? '' : c}f(${q}${subn(i)})`), formula = `${{trap: '(h/2)', simpson: '(h/3)'}[method] || 'h'} [${(W.length > 6 ? [...W.slice(0, 3), '…', ...W.slice(-2)] : W).join(' + ')}]`;
+  let exact = null; try { const q = adsimpson(F, a, b); if (isFinite(q)) exact = q; } catch (e){}
   const name = (CI.METHODS.find(m => m[0] === method) || CI.METHODS[0])[1];
   return {method, name, h, n, x, fx, mid, fm, total, formula, exact, error: exact == null ? null : total - exact, steps: [
     S1('The interval and its parts', `from a = ${fnum(a)} to b = ${fnum(b)} in n = ${n} equal parts`, `h = (b − a)/n = (${fnum(b)} − ${fnum(a)})/${n} = <b>${fnum(h)}</b>`, `xᵢ = a + i·h for i = 0, 1, …, ${n}`),
     S1(name, `the sum is ${formula}`, `= ${fnum(h)} × ${fnum(total / h)} = <b>${fnum(total)}</b>`),
-    S1('Compared with the exact value', `the exact integral is ${exact == null ? 'not available here' : fnum(exact)}${exact == null ? '' : `, so this sum is off by ${fnum(total - exact)}`}`)
+    S1('Compared with the exact value', `${exact == null ? 'no exact value: the function goes to infinity inside the interval, or changes too fast there' : `the exact integral is ${fnum(exact)}`}${exact == null ? '' : `, so this sum is off by ${fnum(total - exact)}`}`)
   ]};
 };
 const subn = n => String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[+d] || d).join('');

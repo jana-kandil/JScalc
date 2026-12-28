@@ -652,6 +652,16 @@ def screens(browser, base):
     for q, want in (('5 m + 2', 'plain number'), ('5 V * 2 A to m', 'power'), ('2*(3+', 'not finished'), ('foo+1', 'not defined'), ('[1,2;3,4]*[1,2,3]', '2 columns')):
         pg.fill('#cinp', q); pg.press('#cinp', 'Enter'); check(f'calc: {q} explained', want in pg.locator('#hist .a').last.inner_text(), pg.locator('#hist .a').last.inner_text())
     pg.fill('#cinp', 'Rx = 4.7'); pg.press('#cinp', 'Enter'); pg.click('#cvars summary'); check('calc: variables listed', 'Rx = 4.7' in pg.inner_text('#cvl')); pg.click('#cvl [data-vd="Rx"]'); check('calc: variable removed', 'Rx' not in pg.inner_text('#cvl')); pg.click('#cvars summary')
+    # the calculus cards and the same rules typed in the calculator
+    pg.evaluate("EC.go('solve'); document.querySelector('#v-solve [data-tab=calc]').click()")
+    pg.fill('#sif', 'x*log(x)'); pg.click('#sigo'); check('solve: antiderivative with steps', 'ln(10)' in pg.inner_text('#siout') and pg.locator('#sisteps .st').count() >= 4, pg.inner_text('#siout'))
+    pg.fill('#sif', 'e^(x^2)'); pg.click('#sigo'); check('solve: an integral outside the rules says so', 'outside the rules' in pg.inner_text('#siout'), pg.inner_text('#siout'))
+    pg.fill('#snn', '4'); pg.select_option('#snm', 'simpson'); pg.click('#sngo'); check('solve: Simpson with its table', '0.3333' in pg.inner_text('#snout') and pg.locator('#sntable tbody tr').count() == 5, pg.inner_text('#snout'))
+    bad = pg.evaluate("""() => { const E = EC.evaluate, bad = [], near = (q, w) => { let r; try { r = E(q); } catch (e){ return bad.push(q + ': ' + e.message); } if (!(Math.abs(r - w) < 1e-9)) bad.push(q + ' = ' + r); };
+      near('riemann(x^2, x, 0, 1, 4)', .21875); near('riemann(x^2, x, 0, 1, 4, midpoint)', .328125); near('trapz(x^2, x, 0, 1, 4)', .34375); near('simpson(x^2, x, 0, 1, 4)', 1 / 3); near('integ(x^2, x, 0, 3)', 9);
+      try { E('trapz(x^2, x, 0, 1)'); bad.push('missing n'); } catch (e){ if (!/number of parts/.test(e.message)) bad.push(e.message); }
+      E('Rk = 4'); if (E('integ(Rk*x, x)') !== '2*x^2') bad.push('variable: ' + E('integ(Rk*x, x)')); EC.scope.delete('Rk'); return bad; }""")
+    check('calc: sums and antiderivatives typed in', not bad, str(bad)); pg.evaluate("EC.go('calc')")
     # log is base 10, ln is natural, and calculus keeps the natural log inside
     bad = pg.evaluate("""() => { const E = EC.evaluate, L2 = Math.LN2, bad = [], near = (q, w) => { let r; try { r = E(q); } catch (e){ return bad.push(q + ': ' + e.message); } if (!(Math.abs(r - w) < 1e-9 * (1 + Math.abs(w)))) bad.push(q + ' = ' + r + ', not ' + w); };
       near('log(100)', 2); near('ln(e^3)', 3); near('log(8, 2)', 3); near('deriv(2^x, x, 1)', 2 * L2); near('deriv(ln(x), x, 2)', .5); near('deriv(log(x), x, 2)', .5 / Math.LN10); near('deriv(x^x, x, 2)', 4 * (L2 + 1)); near('deriv(log(x, 2), x, 2)', .5 / L2); near('deriv(log10(x), x, 2)', .5 / Math.LN10); near('deriv(x*ln(x), x, 3)', Math.log(3) + 1);
