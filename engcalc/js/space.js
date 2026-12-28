@@ -116,7 +116,14 @@ function split(wrap, top, key, label){
   h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open = !open; show(); } });
   return {open: () => { if (!open){ open = true; show(); } }};
 }
-EC.fx = {split, chime, ignite, burst, phase, glowAttr, palette, clickOk, get muted(){ return muted; }, set muted(v){ muted = !!v; store.set('mute', muted); }};
+/* phone: the parts bar is one sliding row; this button opens it to show every part at once */
+function allParts(view){
+  const bar = view.querySelector('.cbar'), act = view.querySelector('.cact'); if (!bar || !act) return;
+  const b = document.createElement('button'); b.className = 'btn sm phonly'; b.dataset.allparts = ''; const set = on => { bar.classList.toggle('all', on); b.textContent = on ? 'Fewer parts' : 'All parts'; b.setAttribute('aria-expanded', on); window.dispatchEvent(new Event('resize')); };
+  b.addEventListener('click', () => set(!bar.classList.contains('all'))); set(false); act.prepend(b);
+  bar.querySelector('.ctool').addEventListener('click', e => { if (e.target.closest('.pal') && bar.classList.contains('all')) set(false); });
+}
+EC.fx = {split, allParts, chime, ignite, burst, phase, glowAttr, palette, clickOk, get muted(){ return muted; }, set muted(v){ muted = !!v; store.set('mute', muted); }};
 
 /* ---------- starfield ---------- */
 function stars(){

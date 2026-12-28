@@ -135,14 +135,15 @@ function build(D, opt = {}){
   const gnd = parts.map((p, i) => p.t === 'GND' ? K(pp[i][0]) : null).filter(Boolean);
   for (let i = 1; i < gnd.length; i++) uni(gnd[0], gnd[i]);
   // storage elements and switches: which are shorts in DC steady state
-  const isShort = p => p.t === 'SW' ? !!p.closed : p.t === 'AM' || p.t === 'FU' || (p.t === 'L' && !all);
+  const isShort = p => (p.t === 'AM' || p.t === 'VM') && num0(p.rin, 0) > 0 ? false : p.t === 'SW' ? !!p.closed : p.t === 'AM' || p.t === 'FU' || (p.t === 'L' && !all);
   const isOpen = p => p.t === 'SW' ? !p.closed : p.t === 'VM' || (p.t === 'C' && !all);
   const pre = new Map(); // node keys before the shorts merge them (to recover currents through shorts)
   parts.forEach((p, i) => pp[i].forEach(q => pre.set(K(q), find(K(q)))));
   parts.forEach((p, i) => { if (STO[p.t] && isShort(p)){ uni(K(pp[i][0]), K(pp[i][1])); wedges.set('s' + p.id, [pp[i][0], pp[i][1]]); } });
   const potPos = p => Math.min(1, Math.max(0, num0(p.pos, 50) / 100));
   parts.forEach((p, i) => { if (p.t === 'POT'){ const f = potPos(p); if (f <= 0) uni(K(pp[i][0]), K(pp[i][2])); if (f >= 1) uni(K(pp[i][1]), K(pp[i][2])); } });
-  const active = p => ACT[p.t] || THREE[p.t] || NL[p.t] || (all && (p.t === 'C' || p.t === 'L'));
+  const rinOf = p => (p.t === 'AM' || p.t === 'VM') ? num0(p.rin, 0) : 0;
+  const active = p => rinOf(p) > 0 || ACT[p.t] || THREE[p.t] || NL[p.t] || (all && (p.t === 'C' || p.t === 'L'));
   // nodes: only where an active element touches (an open capacitor's far side is not a node)
   const nodeOf = new Map(), nodes = [];
   const nid = k => { const r = find(k); if (!nodeOf.has(r)){ nodeOf.set(r, nodes.length); nodes.push({pts: []}); } return nodeOf.get(r); };
@@ -169,16 +170,16 @@ function build(D, opt = {}){
     }
     if (NL[p.t]){
       const lab = p.lab || p.t, d = {id: p.id, t: p.t, lab, sub: p.sub || '', pre: pp[i].map(q => pre.get(K(q)))};
-      if (p.t === 'D'){ Object.assign(d, {a: nid(K(pp[i][0])), b: nid(K(pp[i][1])), vf: num0(p.vf, 0.7), vz: p.vz != null && String(p.vz).trim() !== '' ? parseVal(p.vz) : NaN, pa: pp[i][0], pb: pp[i][1]}); if (!(d.vf >= 0)) msgs.push(`${esc(lab)}: V<sub>F</sub> must be ≥ 0.`); }
+      if (p.t === 'D'){ Object.assign(d, {a: nid(K(pp[i][0])), b: nid(K(pp[i][1])), vf: num0(p.vf, 0.7), exp: !!p.exp, Is: num0(p.Is, 1e-14), nn: num0(p.nn, 1), T: num0(p.Td, 25), vz: p.vz != null && String(p.vz).trim() !== '' ? parseVal(p.vz) : NaN, pa: pp[i][0], pb: pp[i][1]}); if (!(d.vf >= 0)) msgs.push(`${esc(lab)}: V<sub>F</sub> must be ≥ 0.`); }
       else if (p.t === 'Q') Object.assign(d, {b: nid(K(pp[i][0])), c: nid(K(pp[i][1])), e: nid(K(pp[i][2])), pnp: p.pol === 'pnp', beta: num0(p.beta, 100), vbe: num0(p.vbe, 0.7), vsat: num0(p.vsat, 0.2), pins: pp[i]});
-      else Object.assign(d, {g: nid(K(pp[i][0])), d: nid(K(pp[i][1])), s: nid(K(pp[i][2])), pch: p.ch === 'p', vt: num0(p.vt, p.ch === 'p' ? -2 : 2), K: num0(p.K, 0.5e-3), pins: pp[i]});
+      else Object.assign(d, {g: nid(K(pp[i][0])), d: nid(K(pp[i][1])), s: nid(K(pp[i][2])), pch: p.ch === 'p', vt: num0(p.vt, p.ch === 'p' ? -2 : 2), K: num0(p.kp, 0) > 0 ? 0.5 * num0(p.kp, 0) * num0(p.wl, 1) : num0(p.K, 0.5e-3), kp: num0(p.kp, 0), wl: num0(p.wl, 1), pins: pp[i]});
       if (p.t === 'Q' && !(d.beta > 0)) msgs.push(`${esc(lab)}: β must be positive.`);
       if (p.t === 'M' && !(d.K > 0)) msgs.push(`${esc(lab)}: K must be positive.`);
       nl.push(d); return;
     }
     if (p.t === 'OA'){
       const [n, pq, o] = pp[i];
-      el.push({id: p.id, t: 'OA', lab: p.lab || 'OA', a: nodeAt(o), b: ref, n: nodeAt(n), p: nodeAt(pq), pa: o, pb: o, pins: pp[i]});
+      el.push({id: p.id, t: 'OA', lab: p.lab || 'OA', vp: parseVal(p.vp), vn: parseVal(p.vn), a: nodeAt(o), b: ref, n: nodeAt(n), p: nodeAt(pq), pa: o, pb: o, pins: pp[i]});
       if (ref == null) msgs.push(`${esc(p.lab || 'OA')}: an op-amp needs a ground symbol (its output voltage is measured from ground).`);
       return;
     }
@@ -189,7 +190,8 @@ function build(D, opt = {}){
       if ((p.t === 'C' || p.t === 'L') && !(isFinite(e.val) && e.val > 0)) msgs.push(`${esc(e.lab)}: the value "${esc(p.val)}" must be a positive number (e.g. ${p.t === 'C' ? '10u for 10 µF' : '5m for 5 mH'}).`);
       st.push(e); return;
     }
-    const e = {id: p.id, t: p.t, lab: p.lab || p.t, a: nid(K(pp[i][0])), b: nid(K(pp[i][1])), val: effVal(p), k: parseVal(p.k), model: p.model || '', ctl: p.ctl || '', pa: pp[i][0], pb: pp[i][1], preA: pre.get(K(pp[i][0])), preB: pre.get(K(pp[i][1]))};
+    const mr = rinOf(p);
+    const e = {id: p.id, t: mr > 0 ? 'R' : p.t, meter: mr > 0 ? p.t : '', lab: p.lab || p.t, a: nid(K(pp[i][0])), b: nid(K(pp[i][1])), val: mr > 0 ? mr : effVal(p), k: parseVal(p.k), model: p.model || '', ctl: p.ctl || '', pa: pp[i][0], pb: pp[i][1], preA: pre.get(K(pp[i][0])), preB: pre.get(K(pp[i][1]))};
     if (DEP[e.t] && !isFinite(e.k)) msgs.push(`${esc(e.lab)}: the gain k is not a number.`);
     if (!DEP[e.t] && !isFinite(e.val)) msgs.push(`${esc(e.lab)}: the value "${esc(p.val)}" is not a number.`);
     if ((e.t === 'R' || e.t === 'C' || e.t === 'L') && isFinite(e.val) && e.val <= 0) msgs.push(`${esc(e.lab)}: the value must be greater than zero${e.t === 'R' ? ' (use a wire for a short)' : ''}.`);
@@ -218,9 +220,9 @@ function ctrlSetup(N){
   const list = [];
   N.el.forEach(e => {
     if (!DEP[e.t]) return;
-    const c = N.el.find(x => x.lab === e.ctl);
+    const c = N.el.find(x => x.lab === e.ctl) || (VCTL[e.t] && (N.st || []).find(x => x.lab === e.ctl && x.a != null && x.b != null));
     if (!c){ N.msgs.push(`${esc(e.lab)}: choose the element that controls this dependent source.`); e.cv = -1; return; }
-    if (c.t !== 'R'){ N.msgs.push(`${esc(e.lab)}: the controlling element must be a resistor (vx across it or ix through it).`); e.cv = -1; return; }
+    if (c.t !== 'R' && !VCTL[e.t]){ N.msgs.push(`${esc(e.lab)}: the controlling current ix must be the current of a resistor.`); e.cv = -1; return; }
     const kind = VCTL[e.t] ? 'v' : 'i';
     let j = list.findIndex(q => q.c === c && q.kind === kind);
     if (j < 0){ j = list.length; list.push({c, kind}); }
@@ -290,7 +292,8 @@ function mna(N, ref){
 // ---------- capacitors, inductors, switches in DC steady state ----------
 // C: open (i = 0, v from the node voltages); L / closed switch: short (v = 0, i from KCL around it)
 function storage(N, R){
-  if (!N.st || !N.st.length || !R) return [];
+  const mets = R ? N.el.filter(e => e.meter).map(e => ({s: {id: e.id, t: e.meter, lab: e.lab, rin: e.val}, v: R.Vd[e.id], i: R.I[e.id], w: NaN, blown: false})) : [];
+  if (!N.st || !N.st.length || !R) return mets;
   const sh = N.st.filter(s => s.short), cur = {};
   if (sh.length){
     // KCL at every pre-merge node a short touches: Σ currents leaving through real elements + Σ short currents = 0
@@ -315,7 +318,7 @@ function storage(N, R){
     const w = s.t === 'C' ? 0.5 * s.val * v * v : s.t === 'L' ? 0.5 * s.val * i * i : NaN;
     const blown = s.t === 'FU' && isFinite(s.rating) && Math.abs(i) > s.rating;
     return {s, v, i, w, blown};
-  });
+  }).concat(mets);
 }
 const UNITOF = {C: 'F', L: 'H'};
 
@@ -355,16 +358,19 @@ function solveBlock(eqs, vars, vh, tag){
   }
   return {x, html: h};
 }
+// power: the magnitude, and a word for its direction (passive sign convention: i enters at a ⟹ p = v·i > 0 is absorbed)
+const pTxt = p => Math.abs(p) < 1e-12 ? '0 W' : `${unit(Math.abs(p), 'W')} <span class="mut">${p > 0 ? 'absorbed' : 'supplied'}</span>`;
 function resultTable(N, R, xp = 0, xl = ''){
   let tot = xp; // xp: power absorbed by elements not listed (transistor models), shown as one row
-  const xrow = xl ? `<tr><td>${xl}</td><td></td><td></td><td>${unit(xp, 'W')} <span class="mut">absorbed</span></td></tr>` : '';
+  const xrow = xl ? `<tr><td>${xl}</td><td></td><td></td><td>${pTxt(xp)}</td></tr>` : '';
   const rows = N.el.filter(e => !e.hide).map(e => {
     const v = R.Vd[e.id], i = R.I[e.id], p = v * i; tot += p;
-    return `<tr><td>${sub(e.lab)}</td><td>${unit(v, 'V')}</td><td>${unit(i, 'A')}</td><td>${unit(p, 'W')} <span class="mut">${Math.abs(p) < 1e-12 ? '' : p > 0 ? 'absorbed' : 'supplied'}</span></td></tr>`;
+    return `<tr><td>${sub(e.lab)}</td><td>${unit(v, 'V')}</td><td>${unit(i, 'A')}</td><td>${pTxt(p)}</td></tr>`;
   }).join('');
   const sup = N.el.filter(e => !e.hide).reduce((s, e) => s + Math.max(0, -R.Vd[e.id] * R.I[e.id]), 0);
   return `<table class="t rt"><thead><tr><th>Element</th><th>v<sub>ab</sub></th><th>i (a→b)</th><th>P</th></tr></thead><tbody>${rows}${xrow}</tbody></table>` +
-    `<p class="nt">ΣP = ${unit(Math.abs(tot) < 1e-9 * Math.max(1, sup) ? 0 : tot, 'W')} ${Math.abs(tot) < 1e-6 * Math.max(1, sup) ? '✓' : ''}</p>`;
+    `<p class="nt">ΣP = ${unit(Math.abs(tot) < 1e-9 * Math.max(1, sup) ? 0 : tot, 'W')} ${Math.abs(tot) < 1e-6 * Math.max(1, sup) ? '✓ (absorbed = supplied)' : ''}</p>` +
+    `<p class="nt mut">Passive sign convention: v<sub>ab</sub> is + at terminal a and i flows a → b through the element. P = v·i &gt; 0 is absorbed, &lt; 0 is supplied.</p>`;
 }
 const ctrlNote = (N, R) => N.ctrls.length ? note(N.ctrls.map((q, j) => `${q.html} = ${unit(R.cv[j], q.kind === 'v' ? 'V' : 'A')}`).join(',  ')) : '';
 
@@ -397,8 +403,9 @@ function nodal(N, o = {}){
   const depd = e => `${num(e.k)}${N.ctrls[e.cv].html}`;
   const nv = k => k === ref ? lin() : lin({[vk(k)]: 1});
   const out = [];
+  let sn = 0; const St = t => `Step ${++sn} — ${t}`;
   // step 1
-  out.push(H('Step 1 — Reference node &amp; node voltages',
+  out.push(H(St('Reference node &amp; node voltages'),
     note((o.ref != null ? 'Here the reference is terminal b.' : R0.why) + ` Other nodes: ${ord.map(k => vn(k)).join(', ') || '—'}.`) +
     note(`No. of unknowns: ${ord.length} &nbsp;⟹&nbsp; we need ${ord.length} equation(s).`)));
   // groups of nodes joined by voltage-type sources
@@ -420,11 +427,11 @@ function nodal(N, o = {}){
     else if (e.a === ref) s = `${vn(e.b)} = ${MINUS}${e.t === 'V' && !sym ? pn(e.val) : d}`;
     else s = `${vn(e.a)} ${MINUS} ${vn(e.b)} = ${d}`;
     if (e.t === 'V' && !sym) s += ' V';
-    eqs.push({l: ladd(L, val, -1), s});
+    eqs.push({l: ladd(L, val, -1), s, n: 'the source ' + e.lab});
     return s;
   };
   const kcl = set => {
-    const S = new Set(set), L = [], Rr = []; let l = lin(), r = lin(), skipped = [];
+    const S = new Set(set), L = [], Rr = [], dirs = []; let l = lin(), r = lin(), skipped = [];
     for (const e of N.el){
       const ia = S.has(e.a), ib = S.has(e.b);
       if (ia && ib){ if (set.length > 1) skipped.push(e); continue; }
@@ -436,13 +443,13 @@ function nodal(N, o = {}){
       } else if (IT[e.t]){
         const val = e.t === 'I' ? lin({}, e.val) : lsc(lin({[N.ctrls[e.cv].key]: 1}), e.k);
         const into = ib; // current a→b enters the node of b
-        const d = e.t === 'I' ? (sym ? sub(e.lab) : pn(e.val)) : depd(e);
-        Rr.push((into ? (Rr.length ? '+ ' : '') : MINUS + ' ') + d);
+        if (e.t === 'I' && !sym){ const q = into ? e.val : -e.val; Rr.push((q < 0 ? MINUS + (Rr.length ? ' ' : '') : Rr.length ? '+ ' : '') + num(Math.abs(q))); dirs.push(`${sub(e.lab)} ${q < 0 ? 'leaves' : 'enters'} (${unit(Math.abs(q), 'A')})`); }
+        else { Rr.push((into ? (Rr.length ? '+ ' : '') : MINUS + ' ') + (e.t === 'I' ? sub(e.lab) : depd(e))); dirs.push(`${sub(e.lab)} ${into ? 'enters' : 'leaves'}`); }
         r = ladd(r, val, into ? 1 : -1);
       }
     }
-    eqs.push({l: ladd(l, r, -1)});
-    return {s: `${L.join(' + ') || '0'} = ${Rr.join(' ') || '0'}`, skipped};
+    eqs.push({l: ladd(l, r, -1), n: set.length === 1 ? 'node ' + nm[set[0]] : 'supernode ' + set.map(k => nm[k]).join('-')});
+    return {s: `${L.join(' + ') || '0'} = ${Rr.join(' ') || '0'}${dirs.length ? ` <span class="mut">&nbsp; ${dirs.join(', ')}</span>` : ''}`, skipped};
   };
   const gl = [...groups.entries()].sort((p, q) => Math.min(...p[1].filter(k => k !== ref).map(k => nm[k])) - Math.min(...q[1].filter(k => k !== ref).map(k => nm[k])));
   for (const [g, set] of gl){
@@ -466,10 +473,10 @@ function nodal(N, o = {}){
     }
   }
   N.el.filter(e => e.t === 'OA').forEach(e => {
-    eqs.push({l: ladd(nv(e.p), nv(e.n), -1)});
+    eqs.push({l: ladd(nv(e.p), nv(e.n), -1), n: 'the virtual short of ' + e.lab});
     s2 += note(`<b>Ideal op-amp ${sub(e.lab)}</b>: no current flows into its inputs (so they are left out of every KCL above), and the two inputs sit at the same voltage — the <b>virtual short</b>:`) + eqd(`v<sub>+</sub> = v<sub>−</sub> &nbsp;⟹&nbsp; ${vn(e.p)} = ${vn(e.n)}`);
   });
-  out.push(H('Step 2 — KCL at the nodes / supernodes, then KVL', s2));
+  out.push(H(St('KCL at the nodes / supernodes, then KVL'), s2));
   // step 3 dependent sources
   const defs = {};
   if (N.ctrls.length){
@@ -480,20 +487,20 @@ function nodal(N, o = {}){
       if (q.kind === 'v'){ defs[q.key] = d; s3 += eqd(`${q.html} = ${dd}`) ; }
       else { defs[q.key] = lsc(d, 1 / q.c.val); s3 += eqd(`${q.html} = ${fr(dd, Rd(q.c))}`); }
     });
-    out.push(H('Step 3 — Controlling variables in terms of node voltages', note('Dependent sources: express each controlling variable in node voltages and substitute it into the equations (' + N.ctrls.map(q => 'the + of ' + q.html + ' is at terminal a of ' + sub(q.c.lab)).join(', ') + '):') + s3));
+    out.push(H(St('Controlling variables in terms of node voltages'), note('Dependent sources: express each controlling variable in node voltages and substitute it into the equations (' + N.ctrls.map(q => 'the + of ' + q.html + ' is at terminal a of ' + sub(q.c.lab)).join(', ') + '):') + s3));
   }
   // step 4 standard form + solve
   const vars = ord.map(vk), E = eqs.map(q => lsubst(q.l, defs));
   let s4 = note('Rearranging every equation into standard form:') + eqd(E.map(l => lhtml(l, vh)).join('<br>'));
   if (E.length !== vars.length) s4 += note(`<b class="err">The number of equations (${E.length}) does not match the number of unknowns (${vars.length}).</b>`);
   const sb = vars.length && E.length === vars.length ? solveBlock(E, vars, vh, ' V') : {x: vars.length ? null : [], html: ''};
-  out.push(H('Step 4 — Standard form &amp; solve', s4 + sb.html));
+  out.push(H(St('Standard form &amp; solve'), s4 + sb.html));
   const R = mna(N, ref);
   if (sb.x && R){
     const bad = ord.some((k, j) => Math.abs(sb.x[j] - R.v[k]) > 1e-6 * Math.max(1, Math.abs(R.v[k])));
-    out.push(H('Step 5 — Other voltages, currents &amp; power', ctrlNote(N, R) + resultTable(N, R) + (bad ? note('<b class="err">Warning: the step-by-step result differs from the reference solution.</b>') : '')));
+    out.push(H(St('Other voltages, currents &amp; power'), ctrlNote(N, R) + resultTable(N, R) + (bad ? note('<b class="err">Warning: the step-by-step result differs from the reference solution.</b>') : '')));
   }
-  return {html: out.join(''), ref, nm, R: sb.x ? R : null};
+  return {html: out.join(''), ref, nm, R: sb.x ? R : null, eqs: eqs.map((q, i) => ({l: E[i], n: q.n})), vars, defs};
 }
 
 // ====================================================================================
@@ -571,7 +578,7 @@ function mesh(N, o = {}){
   if (fc.err) return {html: note('<b class="err">' + fc.err + '</b>')};
   const M = fc.M, sym = !!o.sym;
   if (!M.length) return {html: err('No closed loops: all currents = 0')};
-  const ik = m => 'i' + m.n, ih = key => key[0] === '@' ? N.ctrls.find(q => q.key === key).html : `i<sub>${key.slice(1)}</sub>`;
+  const ik = m => 'i' + m.n, ih = key => key[0] === '@' ? N.ctrls.find(q => q.key === key).html : (mn => mn ? sub(mn) : `i<sub>${key.slice(1)}</sub>`)((o.names || [])[key.slice(1) - 1]);
   const Rd = e => sym ? sub(e.lab) : num(e.val), Vd = e => sym ? sub(e.lab) : pn(e.val), depd = e => `${num(e.k)}${N.ctrls[e.cv].html}`;
   // sides of every element
   const side = new Map(); N.el.forEach(e => side.set(e, []));
@@ -579,7 +586,8 @@ function mesh(N, o = {}){
   const icur = e => side.get(e).reduce((l, s) => ladd(l, lin({[ik(s.m)]: s.d})), lin()); // current a→b
   const icurH = e => { const s = side.get(e); if (!s.length) return '0'; return s.map((q, i) => (q.d < 0 ? (i ? ` ${MINUS} ` : MINUS) : (i ? ' + ' : '')) + ih(ik(q.m))).join(''); };
   const out = [];
-  out.push(H('Step 1 — Mesh currents (clockwise)', note(`The drawing has ${M.length} mesh(es); we assign a clockwise current to each: ${M.map(m => ih(ik(m))).join(', ')}. They are marked on the drawing.`)));
+  let sn = 0; const St = t => `Step ${++sn} — ${t}`;
+  out.push(H(St('Mesh currents (clockwise)'), note(`The drawing has ${M.length} mesh(es); we assign a clockwise current to each: ${M.map(m => ih(ik(m))).join(', ')}. They are marked on the drawing.`)));
   // current sources → constraints / supermeshes
   const gp = M.map((m, i) => i), gf = k => gp[k] === k ? k : (gp[k] = gf(gp[k]));
   const outerG = new Set(); // groups touching the outside
@@ -591,7 +599,7 @@ function mesh(N, o = {}){
     if (s.length === 1) txt = s[0].d > 0 ? `${ih(ik(s[0].m))} = ${d}` : `${ih(ik(s[0].m))} = ${MINUS}${e.t === 'I' && !sym ? pn(e.val) : d}`;
     else { const [p, q] = s[0].d > 0 ? s : [s[1], s[0]]; txt = `${ih(ik(p.m))} ${MINUS} ${ih(ik(q.m))} = ${d}`; }
     if (e.t === 'I' && !sym) txt += ' A';
-    eqs.push({l: ladd(icur(e), val, -1)});
+    eqs.push({l: ladd(icur(e), val, -1), n: 'the source ' + e.lab});
     return txt;
   };
   for (const e of isrc){
@@ -615,7 +623,7 @@ function mesh(N, o = {}){
         T.push((x.d > 0 ? '+' : MINUS) + ' ' + d); l = ladd(l, val, x.d);
       }
     }
-    eqs.push({l});
+    eqs.push({l, n: ms.length === 1 ? 'mesh ' + ms[0].n : 'supermesh ' + ms.map(m => m.n).join('-')});
     return T.map((t, i) => i === 0 ? t.replace(/^\+ /, '').replace(/^\u2212 /, MINUS) : (/^[+−] /.test(t) ? t : '+ ' + t)).join(' ').replace(/ \+ −/g, ` ${MINUS}`) + ' = 0';
   };
   for (const [g, ms] of grp){
@@ -630,38 +638,43 @@ function mesh(N, o = {}){
       s2 += note('And the constraint from the current source:') + own.map(e => eqd(consI(e))).join('');
     }
   }
-  out.push(H('Step 2 — KVL around meshes / supermeshes, then current-source constraints', s2));
-  const defs = {};
+  out.push(H(St('KVL around meshes / supermeshes, then current-source constraints'), s2));
+  const defs = {}; let badC = null;
   if (N.ctrls.length){
     let s3 = '';
     N.ctrls.forEach(q => {
+      if (!side.has(q.c)) side.set(q.c, []);
       const i = icur(q.c), ih0 = icurH(q.c), many = side.get(q.c).length > 1;
+      if (q.c.t !== 'R'){ defs[q.key] = lin(); badC = q; return; }
       if (q.kind === 'i'){ defs[q.key] = i; s3 += eqd(`${q.html} = ${ih0}`); }
       else { defs[q.key] = lsc(i, q.c.val); s3 += eqd(`${q.html} = ${Rd(q.c)}${many ? '(' + ih0 + ')' : ih0}`); }
     });
-    out.push(H('Step 3 — Controlling variables in terms of mesh currents', note(N.ctrls.map(q => q.html + ' flows from a to b in ' + sub(q.c.lab)).join(', ') + ':') + s3));
+    out.push(H(St('Controlling variables in terms of mesh currents'), note(N.ctrls.map(q => q.html + ' flows from a to b in ' + sub(q.c.lab)).join(', ') + ':') + s3));
   }
+  if (badC) return {html: err(`${badC.html} is measured across ${sub(badC.c.lab)}, which is not a resistor, so mesh currents alone cannot express it. Use the Nodal tab.`)};
   const vars = M.map(ik), E = eqs.map(q => lsubst(q.l, defs));
   let s4 = note('Rearranging into standard form:') + eqd(E.map(l => lhtml(l, ih)).join('<br>'));
   if (E.length !== vars.length) s4 += note(`<b class="err">The number of equations (${E.length}) does not match the number of unknowns (${vars.length}).</b>`);
   const sb = E.length === vars.length ? solveBlock(E, vars, ih, ' A') : {x: null, html: ''};
-  out.push(H('Step 4 — Standard form &amp; solve', s4 + sb.html));
+  out.push(H(St('Standard form &amp; solve'), s4 + sb.html));
   const R = mna(N);
   if (sb.x && R){
     const val = {}; vars.forEach((k, j) => val[k] = sb.x[j]);
     const br = N.el.filter(e => !e.hide).map(e => { const l = icur(e); let s = 0; for (const k in l.t) s += l.t[k] * val[k]; return {e, s}; });
     const bad = br.some(({e, s}) => side.get(e).length && Math.abs(s - R.I[e.id]) > 1e-6 * Math.max(1, Math.abs(R.I[e.id])));
     const brs = br.filter(x => side.get(x.e).length).map(({e, s}) => `i<sub>${esc(e.lab)}</sub> = ${icurH(e)} = ${unit(s, 'A')}`).join('<br>');
-    out.push(H('Step 5 — Branch currents, voltages &amp; power', note('Each branch current (a → b) is the sum of the mesh currents flowing through it:') + eqd(brs) + ctrlNote(N, R) + resultTable(N, R) + (bad ? note('<b class="err">Warning: the step-by-step result differs from the reference solution.</b>') : '')));
+    out.push(H(St('Branch currents, voltages &amp; power'), note('Each branch current (a → b) is the sum of the mesh currents flowing through it:') + eqd(brs) + ctrlNote(N, R) + resultTable(N, R) + (bad ? note('<b class="err">Warning: the step-by-step result differs from the reference solution.</b>') : '')));
   }
-  return {html: out.join(''), M, R: sb.x ? R : null};
+  return {html: out.join(''), M, R: sb.x ? R : null, eqs: eqs.map((q, i) => ({l: E[i], n: q.n})), vars, defs};
 }
 
 // ====================================================================================
 // SERIES / PARALLEL reduction with division back-substitution
 // ====================================================================================
 let RN = 0;
-function reduce(edges, pa, pb, kind = 'R'){
+const KN = {R: 'resistor', L: 'inductor', C: 'capacitor'};
+function reduce(edges, pa, pb, kind = 'R', opt = {}){
+  let dyN = 0;
   // edges: {a,b,R,name,leaf?,kids?} ; ports pa,pb protected. returns {root, steps[], err}
   // kind R / L: series adds, parallel is the reciprocal sum; kind C (value in .R): the other way round
   let E = edges.map(e => Object.assign({}, e)); const steps = [];
@@ -701,13 +714,36 @@ function reduce(edges, pa, pb, kind = 'R'){
       }
     }
     if (done) continue;
+    // stuck on a bridge: replace a Δ by its Y (or a Y by its Δ) and go on
+    if (opt.dy !== false && E.length > 1){
+      const zz = e => kind === 'C' ? 1 / e.R : e.R, back = z => kind === 'C' ? 1 / z : z;
+      const at = (x, y) => E.find(e => (e.a === x && e.b === y) || (e.a === y && e.b === x));
+      const ns = [...new Set(E.flatMap(e => [e.a, e.b]))]; let tri = null;
+      for (let i = 0; i < ns.length && !tri; i++) for (let j = i + 1; j < ns.length && !tri; j++) for (let k = j + 1; k < ns.length && !tri; k++){ const A = at(ns[i], ns[j]), B = at(ns[j], ns[k]), C0 = at(ns[i], ns[k]); if (A && B && C0) tri = [ns[i], ns[j], ns[k], A, B, C0]; }
+      const star = !tri && [...deg].find(([k, d]) => d === 3 && k !== pa && k !== pb);
+      if (tri || star){
+        dyN++;
+        if (tri){
+          const [x, y, z, A, B, C0] = tri, s = zz(A) + zz(B) + zz(C0), o = 1e6 + dyN;
+          const mk = (n, p, q) => ({a: n, b: o, R: back(zz(p) * zz(q) / s), name: nm(), from: [p, q]}), T = [mk(x, A, C0), mk(y, A, B), mk(z, B, C0)];
+          E = E.filter(e => e !== A && e !== B && e !== C0).concat(T);
+          steps.push(`<b>Δ → Y</b>: ${[A, B, C0].map(e => e.name).join(', ')} form a Δ. Each Y ${KN[kind]} = product of the two Δ sides that meet at its corner ÷ sum of the three${kind === 'C' ? ' (worked with 1/C)' : ''}:<br>` + T.map(e => kind === 'C' ? `${e.name} = <b>${unit(e.R, U)}</b>` : `${e.name} = ${fr(e.from.map(q => q.name).join('·'), [A, B, C0].map(q => q.name).join(' + '))} = ${fr(e.from.map(q => nv(q.R)).join(' × '), nv(s))} = <b>${unit(e.R, U)}</b>`).join('<br>'));
+        } else {
+          const o = star[0], L3 = E.filter(e => e.a === o || e.b === o), oth = e => e.a === o ? e.b : e.a, [p, q, w] = L3, P = zz(p) * zz(q) + zz(q) * zz(w) + zz(w) * zz(p);
+          const mk = (e, f, g) => ({a: oth(e), b: oth(f), R: back(P / zz(g)), name: nm(), opp: g}), T = [mk(p, q, w), mk(q, w, p), mk(w, p, q)];
+          E = E.filter(e => !L3.includes(e)).concat(T);
+          steps.push(`<b>Y → Δ</b>: ${L3.map(e => e.name).join(', ')} meet at one point. Each Δ side = (R<sub>1</sub>R<sub>2</sub> + R<sub>2</sub>R<sub>3</sub> + R<sub>3</sub>R<sub>1</sub>) ÷ the opposite Y ${KN[kind]}:<br>` + T.map(e => kind === 'C' ? `${e.name} = <b>${unit(e.R, U)}</b>` : `${e.name} = ${fr(num(P), nv(e.opp.R))} = <b>${unit(e.R, U)}</b>`).join('<br>'));
+        }
+        continue;
+      }
+    }
     break;
   }
   if (pa === pb) return {root: null, R: 0, steps, short: true};
   const between = E.filter(e => (e.a === pa && e.b === pb) || (e.a === pb && e.b === pa));
-  if (E.length === 1 && between.length === 1) return {root: E[0], R: E[0].R, steps};
+  if (E.length === 1 && between.length === 1) return {root: E[0], R: E[0].R, steps, dy: dyN};
   if (!E.length) return {root: null, R: Infinity, steps, open: true};
-  return {root: null, steps, err: 'This circuit is not purely series/parallel (it has a bridge or delta/Y) — use Nodal or Mesh.'};
+  return {root: null, steps, err: 'This circuit could not be reduced with series, parallel and Δ–Y steps — use Nodal or Mesh.'};
 }
 function seriesParallel(N, o = {}){
   if (!ok(N)) return {html: note('<b class="err">' + N.msgs.join('<br>') + '</b>')};
@@ -716,22 +752,27 @@ function seriesParallel(N, o = {}){
   const srcs = N.el.filter(e => e.t !== 'R');
   const indep = srcs.filter(e => e.t === 'V' || e.t === 'I');
   const out = [];
-  let pa, pb, src = null, why;
+  let pa, pb, src = null, why, sn = 0; const St = t => `Step ${++sn} — ${t}`;
   if (o.ports){ [pa, pb] = o.ports; why = o.why || 'Equivalent resistance between terminals a and b.'; if (srcs.length) return {html: err('Sources must be off')}; }
   else {
     if (srcs.length !== 1 || indep.length !== 1) return {html: err('Needs exactly one independent source')};
     src = indep[0]; pa = src.a; pb = src.b; why = `Equivalent resistance seen by the source ${sub(src.lab)}.`;
   }
   const r = reduce(N.el.filter(e => e.t === 'R').map(e => ({a: e.a, b: e.b, R: e.val, name: sub(e.lab), src: e})), pa, pb);
-  out.push(H('Step 1 — Series / parallel reduction', note(why) + (r.steps.length ? eqd(r.steps.join('<br>')) : '')));
+  out.push(H(St('Series / parallel reduction'), note(why) + (r.steps.length ? eqd(r.steps.join('<br>')) : '')));
   if (r.err) return {html: out.join('') + note('<b class="err">' + r.err + '</b>'), Req: null};
   if (r.short || r.open || !r.root){ out.push(note(r.short ? 'The terminals are shorted together: R<sub>eq</sub> = 0.' : 'There is no path between the terminals: R<sub>eq</sub> = ∞ (open).')); return {html: out.join(''), Req: r.short ? 0 : Infinity}; }
   out.push(eqd(`R<sub>eq</sub> = <b>${unit(r.R, 'Ω')}</b>`));
   if (!src) return {html: out.join(''), Req: r.R};
   // step 2: source quantities
   let v;
-  if (src.t === 'V'){ v = src.val; const i = v / r.R; out.push(H('Step 2 — Source current (Ohm’s law)', eqd(`i = ${fr(sub(src.lab), 'R<sub>eq</sub>')} = ${fr(num(v), num(r.R))} = <b>${unit(i, 'A')}</b>`))); }
-  else { v = src.val * r.R; out.push(H('Step 2 — Voltage across the source (Ohm’s law)', eqd(`v = ${sub(src.lab)} · R<sub>eq</sub> = ${num(src.val)} × ${num(r.R)} = <b>${unit(v, 'V')}</b>`))); }
+  if (src.t === 'V'){ v = src.val; const i = v / r.R; out.push(H(St('Source current (Ohm’s law)'), eqd(`i = ${fr(sub(src.lab), 'R<sub>eq</sub>')} = ${fr(num(v), num(r.R))} = <b>${unit(i, 'A')}</b>`))); }
+  else { v = src.val * r.R; out.push(H(St('Voltage across the source (Ohm’s law)'), eqd(`v = ${sub(src.lab)} · R<sub>eq</sub> = ${num(src.val)} × ${num(r.R)} = <b>${unit(v, 'V')}</b>`))); }
+  if (r.dy){ // a Δ–Y step replaces real resistors, so division cannot walk back through it: use the original circuit
+    const R = mna(N);
+    out.push(H(St('Back to the original circuit'), note('A Δ–Y step keeps the voltages and currents at its three corners but not inside it, so the element values come from KCL on the original circuit:') + (R ? resultTable(N, R) : '')));
+    return {html: out.join(''), Req: r.R, R, dy: r.dy};
+  }
   // orientation: root a→b vs source terminals (V: +a; I: current pushed into b)
   let vroot = r.root.a === pa ? v : -v;
   if (src.t === 'I') vroot = -vroot; // current source drives current into its b terminal → node b is the high side
@@ -751,9 +792,9 @@ function seriesParallel(N, o = {}){
     }
   };
   walk(r.root, vroot);
-  if (dv.s.length) out.push(H('Step 3 — Back to the original circuit: voltage &amp; current division', note(`Working back step by step: series elements divide the voltage, parallel elements divide the current (v<sub>${r.root.name.replace(/<\/?sub>/g, '')}</sub> = ${unit(Math.abs(vroot), 'V')}).`) + eqd(dv.s.join('<br>'))));
+  if (dv.s.length) out.push(H(St('Back to the original circuit: voltage &amp; current division'), note(`Working back step by step: series elements divide the voltage, parallel elements divide the current (v<sub>${r.root.name.replace(/<\/?sub>/g, '')}</sub> = ${unit(Math.abs(vroot), 'V')}).`) + eqd(dv.s.join('<br>'))));
   const R = mna(N);
-  if (R) out.push(H('Step 4 — Results', resultTable(N, R)));
+  if (R) out.push(H(St('Results'), resultTable(N, R)));
   return {html: out.join(''), Req: r.R, R};
 }
 
@@ -812,6 +853,7 @@ function thevenin(N, o = {}){
       const Rt2 = testSource(zeroed, pa, pb); Rt = Rt2;
       sc += note(r.err ? 'Not series/parallel, so we use a test source: inject 1 A between a and b and compute the voltage.' : '') + eqd(`R<sub>t</sub> = <b>${unit(Rt, 'Ω')}</b>`);
     } else { Rt = r.R; sc += eqd(`R<sub>t</sub> = <b>${unit(Rt, 'Ω')}</b>`); }
+    sc += `<details><summary>Second route: the 1 A test source</summary>${note(`With the independent sources off, push I<sub>t</sub> = 1 A into terminal a (out of b) and solve for the voltage between them:`)}${eqd(`v<sub>ab</sub> = ${unit(testSource(zeroed, pa, pb), 'V')} &nbsp;⟹&nbsp; R<sub>t</sub> = ${fr('v<sub>ab</sub>', '1 A')} = <b>${unit(testSource(zeroed, pa, pb), 'Ω')}</b>`)}</details>`;
     if (Math.abs(isc) > EPS) sc += note(`Check: R<sub>t</sub> = ${fr('v<sub>oc</sub>', 'i<sub>sc</sub>')} = ${fr(num(Vt), num(isc))} = ${unit(Vt / isc, 'Ω')} ✓`);
     out.push(H('c — Thévenin resistance R<sub>t</sub>', sc));
   } else if (hasInd && Math.abs(isc) > EPS){
@@ -954,6 +996,23 @@ function solveState(N, S){
   }
   return {R, M};
 }
+// diodes marked “exponential”: start from the constant-V_F answer, then V_D = n·V_T·ln(I_D/I_S + 1), solve again, repeat
+const VTH = T => 1.380649e-23 * (T + 273.15) / 1.602176634e-19;
+function shockley(N, op){
+  const L = N.nl.map((d, k) => k).filter(k => N.nl[k].exp && op.S[k] === 'on');
+  if (!L.length) return op;
+  const nl = N.nl.map(d => Object.assign({}, d)), Ne = Object.assign({}, N, {nl}), it = [];
+  let sol = op, rd = op.rd;
+  for (let n = 0; n < 200; n++){
+    let dm = 0;
+    L.forEach(k => { const d = nl[k], v = d.nn * VTH(d.T) * Math.log(Math.max(rd[k].id, 1e-15) / d.Is + 1); dm = Math.max(dm, Math.abs(v - d.vf)); d.vf = v; });
+    sol = solveState(Ne, op.S); if (!sol) return op;
+    rd = devRead(Ne, sol.R, op.S);
+    if (n < 6) it.push(L.map(k => ({lab: nl[k].lab, v: nl[k].vf, i: rd[k].id})));
+    if (dm < 1e-10) break;
+  }
+  return {S: op.S, ...sol, rd, tried: op.tried, exp: {it, d: L.map(k => nl[k])}};
+}
 function opPoint(N){
   const L = N.nl, opts = L.map(d => STATES[d.t](d));
   let S = L.map(d => d.t === 'D' ? 'on' : d.t === 'Q' ? 'act' : 'sat');
@@ -967,7 +1026,7 @@ function opPoint(N){
   };
   for (let it = 0; it < 30; it++){
     const a = attempt(S);
-    if (a && a.good) return {S, ...a.sol, rd: a.rd, tried};
+    if (a && a.good) return shockley(N, {S, ...a.sol, rd: a.rd, tried});
     if (!a) break;
     // correct one device at a time (the first that disagrees), as one would by hand
     const k = a.rd.findIndex(r => r.st !== r.want); const S2 = S.slice(); S2[k] = a.rd[k].want; S = S2;
@@ -976,15 +1035,16 @@ function opPoint(N){
   const total = opts.reduce((t, o) => t * o.length, 1);
   if (total <= 4096) for (let c = 0; c < total; c++){
     let r = c; const S2 = opts.map(o => { const x = o[r % o.length]; r = Math.floor(r / o.length); return x; });
-    const a = attempt(S2); if (a && a.good) return {S: S2, ...a.sol, rd: a.rd, tried};
+    const a = attempt(S2); if (a && a.good) return shockley(N, {S: S2, ...a.sol, rd: a.rd, tried});
   }
   return {fail: true, tried};
 }
+const kTxt = d => `K = ½·k′·(W/L) = ${d.kp > 0 ? `½ × ${unit(d.kp, 'A/V²')} × ${num(d.wl)} = ` : ''}${unit(d.K, 'A/V²')}`; // k′ = µ·Cox
 const devModel = (d, st) => {
   if (d.t === 'D') return st === 'on' ? `ON → a ${num(d.vf)} V source (V<sub>D</sub> = V<sub>F</sub>)` : st === 'z' ? `breakdown → a ${num(d.vz)} V source, cathode positive` : 'OFF → open circuit (I<sub>D</sub> = 0)';
   if (d.t === 'Q') return st === 'act' ? `active → V<sub>${d.pnp ? 'EB' : 'BE'}</sub> = ${num(d.vbe)} V, I<sub>C</sub> = β·I<sub>B</sub> (β = ${num(d.beta)})` : st === 'sat' ? `saturation → V<sub>${d.pnp ? 'EB' : 'BE'}</sub> = ${num(d.vbe)} V, V<sub>${d.pnp ? 'EC' : 'CE'}</sub> = ${num(d.vsat)} V` : 'cutoff → all currents 0';
   const P = d.pch ? 'SG' : 'GS', Q = d.pch ? 'SD' : 'DS', vt = d.pch ? '|V<sub>t</sub>|' : 'V<sub>t</sub>';
-  return st === 'sat' ? `saturation → i<sub>D</sub> = K(v<sub>${P}</sub> − ${vt})², K = ${unit(d.K, 'A/V²')}` : st === 'tri' ? `triode → i<sub>D</sub> = K[2(v<sub>${P}</sub> − ${vt})v<sub>${Q}</sub> − v<sub>${Q}</sub>²]` : 'cutoff → i<sub>D</sub> = 0';
+  return st === 'sat' ? `saturation → i<sub>D</sub> = K(v<sub>${P}</sub> − ${vt})², ${kTxt(d)}` : st === 'tri' ? `triode → i<sub>D</sub> = K[2(v<sub>${P}</sub> − ${vt})v<sub>${Q}</sub> − v<sub>${Q}</sub>²]` : 'cutoff → i<sub>D</sub> = 0';
 };
 const devKind = d => d.sub || (d.t === 'D' ? (isFinite(d.vz) ? 'Zener diode' : 'diode') : d.t === 'Q' ? (d.pnp ? 'PNP BJT' : 'NPN BJT') : (d.pch ? 'P-channel MOSFET' : 'N-channel MOSFET'));
 function devTable(rd){
@@ -1006,12 +1066,34 @@ function devicesHTML(N, op){
       const fails = t.rd.filter(r => r.st !== r.want);
       return note(lab + (fails.length ? ' — <span class="err">✗</span> ' + fails.map(r => `${sub(r.d.lab)}: ${r.checks.filter(c => !c[2]).map(c => c[0] + ' fails (' + c[1] + ')').join('; ') || 'should be ' + sname(r.d, r.want)} ⟹ try ${sname(r.d, r.want)}`).join('; ') : ' — all checks pass ✓'));
     }).join('')));
+  if (op.exp) out.push(H('Exponential diode model', note('The constant drop is only the first guess. The real diode follows I<sub>D</sub> = I<sub>S</sub>(e<sup>V<sub>D</sub>/nV<sub>T</sub></sup> − 1), so V<sub>D</sub> is updated from the current and the circuit solved again until nothing changes:') +
+    eqd(op.exp.d.map(d => `${sub(d.lab)}: V<sub>D</sub> = nV<sub>T</sub>·ln(I<sub>D</sub>/I<sub>S</sub> + 1), &nbsp; V<sub>T</sub> = kT/q = ${unit(VTH(d.T), 'V')} at ${num(d.T)} °C, &nbsp; I<sub>S</sub> = ${num(d.Is)} A, n = ${num(d.nn)}`).join('<br>')) +
+    `<table class="t rt"><thead><tr><th>Pass</th>${op.exp.d.map(d => `<th>V<sub>${esc(d.lab)}</sub></th><th>I<sub>${esc(d.lab)}</sub></th>`).join('')}</tr></thead><tbody>${op.exp.it.map((r, i) => `<tr><td>${i + 1}</td>${r.map(q => `<td>${unit(q.v, 'V')}</td><td>${unit(q.i, 'A')}</td>`).join('')}</tr>`).join('')}</tbody></table>` +
+    note('At a fixed current V<sub>F</sub> falls by about 2 mV for every °C of heating, because I<sub>S</sub> grows quickly with temperature.')));
   out.push(H('Models used', eqd(L.map((d, k) => `${sub(d.lab)}: ${devModel(d, op.S[k])}`).join('<br>'))));
   out.push(H('Check of the final state', `<table class="t rt"><thead><tr><th>Device</th><th>Condition</th><th>Value</th><th></th></tr></thead><tbody>${op.rd.flatMap(r => r.checks.map(c => `<tr><td>${sub(r.d.lab)}</td><td>${c[0]}</td><td>${c[1]}</td><td>${c[2] ? '✓' : '✗'}</td></tr>`)).join('')}</tbody></table>` + devTable(op.rd)));
   return out.join('');
 }
+// op-amps with supply rails: an output that would pass a rail sits on the rail instead (and the virtual short is lost)
+function rails(N){
+  let M = N; const sat = [];
+  if (!N.el.some(e => e.t === 'OA' && (isFinite(e.vp) || isFinite(e.vn)))) return {N, sat};
+  for (let k = 0; k < 12; k++){
+    const R = N.nl && N.nl.length ? (opPoint(M).R) : mna(M); if (!R) break;
+    const e = M.el.find(x => x.t === 'OA' && ((isFinite(x.vp) && R.Vd[x.id] > x.vp + 1e-9) || (isFinite(x.vn) && R.Vd[x.id] < x.vn - 1e-9)));
+    if (!e) break;
+    const want = R.Vd[e.id], v = isFinite(e.vp) && want > e.vp ? e.vp : e.vn;
+    sat.push({lab: e.lab, want, v});
+    M = variant(M, q => { q.el = q.el.map(x => x.id === e.id ? {id: x.id, t: 'V', lab: x.lab, a: x.a, b: x.b, val: v, pa: x.pa, pb: x.pb, preA: x.preO, satOf: x.lab} : x); });
+  }
+  return {N: M, sat};
+}
+const railsHTML = sat => sat.length ? H('Op-amp supply rails', sat.map(q => note(`With an ideal op-amp ${sub(q.lab)} would need v<sub>o</sub> = ${unit(q.want, 'V')}, which is beyond its supply. It <b class="err">saturates</b> at <b>${unit(q.v, 'V')}</b>: the output is now a fixed voltage and v<sub>+</sub> = v<sub>−</sub> no longer holds.`)).join('')) : '';
 // the DC solution of any circuit: plain MNA, or the operating point when diodes / transistors are present
-function dcSolve(N){
+function dcSolve(N0){
+  const rl = rails(N0), N = rl.N, out = dcSolve0(N); out.sat = rl.sat; return out;
+}
+function dcSolve0(N){
   if (!N.nl || !N.nl.length) return {R: mna(N), N};
   const op = opPoint(N);
   if (op.fail) return {R: null, N, op};
@@ -1020,7 +1102,7 @@ function dcSolve(N){
 // method wrapper: with diodes only, the method runs on the equivalent linear circuit (ON → V_F source, OFF → open);
 // with transistors the operating point is the solution (their models are not written as node equations here)
 function withDevices(fn, name){
-  return (N, o = {}) => {
+  const run = (N, o = {}) => {
     if (!N.nl || !N.nl.length || !ok(N)) return fn(N, o);
     const op = opPoint(N), head = devicesHTML(N, op);
     if (op.fail) return {html: head};
@@ -1035,6 +1117,11 @@ function withDevices(fn, name){
     const why = name === 'nodal' ? '' : note(onlyD && name === 'seriesParallel' ? 'Series/parallel reduction needs exactly one source, and the diode model (a V<sub>F</sub> or V<sub>Z</sub> source) adds another. The node voltages below come from KCL with the diode models:' : name === 'mesh' || name === 'seriesParallel' ? 'With transistors the circuit is solved from the device models (shown above) together with KCL at the nodes:' : 'Thévenin and superposition apply to linear circuits; a diode or transistor changes its state with the rest of the circuit. Here is the DC operating point instead:');
     const hid = M.el.filter(e => e.hide && e.dev && e.dev.t !== 'D'), xp = hid.reduce((t, e) => t + R.Vd[e.id] * R.I[e.id], 0);
     return {html: head + H('Node voltages and currents', why + tbl + resultTable(M, R, xp, hid.length ? 'Transistors' : '')), R, nm, ref: R.ref};
+  };
+  return (N, o = {}) => {
+    if (!ok(N)) return run(N, o);
+    const rl = rails(N); if (!rl.sat.length) return run(N, o);
+    const r = run(rl.N, o); return Object.assign({}, r, {html: railsHTML(rl.sat) + r.html});
   };
 }
 
@@ -1182,7 +1269,7 @@ function transient(D, o = {}){
   return {html: out.join(''), x0, xi, tau, Rt, k, B: Bc, xs, u: xu, xt};
 }
 
-const api = {ACT, STO, NL, THREE, effVal, modelNote, opPoint, dcSolve, linearize, devicesHTML, devTable, devKind, sname, UNITOF, storage, equivalent, transient, S, TWO, VT, IT, DEP, VCTL, parseVal, num, unit, sub, rot, pinsOf, wireSegs, build, mna, faces, nodal: withDevices(nodal, 'nodal'), mesh: withDevices(mesh, 'mesh'), thevenin: withDevices(thevenin, 'thevenin'), superposition: withDevices(superposition, 'superposition'), seriesParallel: withDevices(seriesParallel, 'seriesParallel'), pickRef, nodeNames, variant};
+const api = {_: {H, note, eqd, fr, err, ok, lin, ladd, lsc, lsubst, gauss, reduce, prune, resetN: () => { RN = 0; }, VTH, pTxt, nodal, mesh, plotSVG, esc, thevenin, testSource}, rails, ACT, STO, NL, THREE, effVal, modelNote, opPoint, dcSolve, linearize, devicesHTML, devTable, devKind, sname, UNITOF, storage, equivalent, transient, S, TWO, VT, IT, DEP, VCTL, parseVal, num, unit, sub, rot, pinsOf, wireSegs, build, mna, faces, nodal: withDevices(nodal, 'nodal'), mesh: withDevices(mesh, 'mesh'), thevenin: withDevices(thevenin, 'thevenin'), superposition: withDevices(superposition, 'superposition'), seriesParallel: withDevices(seriesParallel, 'seriesParallel'), pickRef, nodeNames, variant};
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else (root.EC = root.EC || {}).esolve = api;
 })(typeof window !== 'undefined' ? window : globalThis);

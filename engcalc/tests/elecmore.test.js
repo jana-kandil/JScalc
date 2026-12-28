@@ -1,0 +1,52 @@
+/* Phasor, second-order transient, source transformation, Δ–Y, equation checker and netlist tests.
+   Each result is checked against a different method (hand formula, numerical integration, the DC engine). Run: node tests/elecmore.test.js */
+'use strict';
+const X = require('../js/elecmore.js');
+let n = 0, bad = 0; const ok = (name, c, info = '') => { n++; if (!c){ bad++; if (bad < 25) console.log('FAIL', name, info); } }, near = (a, b, t = 1e-6) => Math.abs(a - b) <= t * Math.max(1e-6, Math.abs(a), Math.abs(b));
+let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), net = X.fromNetlist, {cx} = X;
+// netlist → drawing → netlist: every node keeps its connections, and the answer equals a direct solution
+function randNet(k, kinds){ const L = [], nn = ri(3, 5); let c = {}; const nm = t => t + (c[t] = (c[t] || 0) + 1); L.push(`${nm('V')} 1 0 ${ri(2, 20)}`); for (let i = 2; i <= nn; i++) L.push(`${nm('R')} ${i - 1} ${i} ${ri(1, 20)}`); L.push(`${nm('R')} ${nn} 0 ${ri(1, 20)}`); for (let i = 0; i < k; i++){ const a = ri(0, nn), b = (a + ri(1, nn)) % (nn + 1), t = kinds[ri(0, kinds.length - 1)]; L.push(`${nm(t)} ${a} ${b} ${t === 'C' ? ri(1, 90) + 'u' : t === 'L' ? ri(1, 90) + 'm' : ri(1, 20)}`); } return L; }
+function direct(L){ const nodes = [...new Set(L.flatMap(l => l.split(' ').slice(1, 3)))], ix = q => nodes.indexOf(q), el = L.map((l, i) => { const w = l.split(' '); return {id: i + 1, t: w[0][0], lab: w[0], a: ix(w[1]), b: ix(w[2]), val: X.parseVal(w[3])}; }); return {n: nodes.length, el, ctrls: [], ref: ix('0'), nodes, st: []}; }
+for (let i = 0; i < 150; i++){
+  const L = randNet(ri(0, 4), ['R', 'I', 'R']), D = net(L.join('\n')), N = X.build(D), R = N.msgs.length ? null : X.mna(N), Q = direct(L), R2 = X.mna(Q);
+  ok('netlist drawing solves', !!R === !!R2, L.join('|') + N.msgs); if (!R || !R2) continue;
+  L.forEach((l, j) => { const e = N.el.find(q => q.lab === l.split(' ')[0]); ok('netlist ' + l, e && near(R.Vd[e.id], R2.Vd[j + 1], 1e-6) && near(R.I[e.id], R2.I[j + 1], 1e-6), L.join('|')); });
+}
+ok('netlist errors', ['R1 1 1 2', 'Q1 1 2 3', 'R1 1 2 abc', 'R1 1 2 3\nR1 2 0 3', 'E1 1 0 R9 2', ''].every(s => { try { net(s); return false; } catch (e){ return e.message.length > 10; } }));
+// Δ–Y: series/parallel now finishes bridges, same R as the DC engine
+let dy = 0; for (let i = 0; i < 120; i++){ const r = () => ri(1, 30), D = net(`V1 1 0 10\nR1 1 2 ${r()}\nR2 2 0 ${r()}\nR3 1 3 ${r()}\nR4 3 0 ${r()}\nR5 2 3 ${r()}\nR6 1 4 ${r()}\nR7 4 0 ${r()}\n${i % 2 ? `R8 4 3 ${r()}` : ''}`), N = X.build(D), q = X.seriesParallel(N), m = X.mna(N), e = N.el.find(z => z.t === 'V'); if (q.dy) dy++; ok('Δ–Y Req', near(q.Req, -10 / m.I[e.id], 1e-8), q.Req + ' ' + -10 / m.I[e.id]); }
+ok('Δ–Y used', dy > 100, dy);
+// AC: series RLC by hand, mesh = nodal, power balance, energy
+{ const r = X.ac(net('V1 1 0 230\nR1 1 2 40\nL1 2 3 200m\nC1 3 0 100u'), {f: 50}), w = 100 * Math.PI, x = w * .2 - 1 / (w * 1e-4), Z = Math.hypot(40, x); ok('AC series |I|', near(cx.abs(r.R.I[2]), 230 / Z, 1e-9)); ok('AC series angle', near(cx.arg(r.R.I[2]), -Math.atan2(x, 40) * 180 / Math.PI, 1e-9)); ok('AC pf', near(r.pf, 40 / Z, 1e-9)); }
+{ const r = X.ac(net('R1 a 2 3\nL1 2 b 4'), {f: 1 / (2 * Math.PI)}); ok('AC no source', r.html.length > 50); }
+let mm = 0; for (let i = 0; i < 200; i++){
+  const L = randNet(ri(1, 4), ['C', 'L', 'R', 'C', 'L']), D = net(L.join('\n')), f = 10 ** (1 + 3 * rnd()); D.parts.forEach(p => { if (p.t === 'V') p.ph = String(ri(-90, 90)); }); const r = X.ac(D, {f}); if (!r.R) continue;
+  const N = r.N, w = 2 * Math.PI * f, S = N.el.reduce((s, e) => cx.add(s, cx.mul(r.R.Vd[e.id], cx.conj(r.R.I[e.id]))), [0, 0]), sc = N.el.reduce((s, e) => s + cx.abs(r.R.Vd[e.id]) * cx.abs(r.R.I[e.id]), 0); ok('AC ΣS = 0', cx.abs(S) < 1e-8 * sc);
+  ok('AC no NaN', !/NaN|undefined|Infinity/.test(r.html), L.join('|')); if (/by mesh analysis/.test(r.html)) mm++;
+  // KCL in the time domain at a random instant from the phasors
+  const t = rnd(); for (let k = 0; k < N.n; k++){ let s = 0, m = 0; N.el.forEach(e => { const I = r.R.I[e.id], i = Math.SQRT2 * cx.abs(I) * Math.cos(w * t + cx.arg(I) * Math.PI / 180); if (e.a === k){ s += i; m += Math.abs(i); } if (e.b === k){ s -= i; m += Math.abs(i); } }); ok('AC KCL(t)', Math.abs(s) < 1e-6 * Math.max(m, 1e-9)); }
+}
+ok('AC mesh shown', mm > 100, mm);
+// second order: closed form against a fine numerical integration of the same circuit
+function integrate(D, x0, T, ids){ // trapezoidal companion on the circuit after switching
+  const P = D.parts.map(p => p.t === 'SW' && p.tog ? {...p, closed: !p.closed} : p), n = 4000, h = T / n; let v = x0.slice();
+  const N = X.build({parts: P, wires: D.wires}, {all: true}), der = x => { const M = X.variant(N, q => { q.el = q.el.map(e => { const i = ids.indexOf(e.id); return i < 0 ? e : {...e, t: e.t === 'C' ? 'V' : 'I', val: x[i]}; }); }), R = X.mna(M); return ids.map((id, i) => { const p = P.find(z => z.id === id); return (p.t === 'C' ? R.I[id] : R.Vd[id]) / X.parseVal(p.val); }); };
+  const ad = (a, b, k) => a.map((z, i) => z + b[i] * k); for (let i = 0; i < n; i++){ const a = der(v), b = der(ad(v, a, h / 2)), c = der(ad(v, b, h / 2)), d = der(ad(v, c, h)); v = v.map((z, j) => z + h / 6 * (a[j] + 2 * b[j] + 2 * c[j] + d[j])); } return v; }
+const seen = {}; for (const [s, tag] of [['V1 1 0 12\nS1 1 2 open\nR1 2 3 4\nL1 3 4 1\nC1 4 0 50m', 'under'], ['V1 1 0 12\nS1 1 2 open\nR1 2 3 12\nL1 3 4 1\nC1 4 0 50m', 'over'], ['V1 1 0 12\nS1 1 2 open\nR1 2 3 4\nL1 3 4 1\nC1 4 0 250m', 'critical'], ['I1 0 1 2\nR9 1 2 5\nS1 2 0 closed\nR1 1 0 500\nL1 1 0 10m\nC1 1 0 1u', 'under'], ['V1 1 0 10\nS1 1 2 closed\nR1 2 3 1k\nC1 3 0 1u\nR2 3 4 2k\nC2 4 0 3u\nR3 4 0 5k', 'over'], ['V1 1 0 24\nS1 1 2 closed\nR1 2 3 6\nR2 3 0 6\nL1 3 4 2\nR3 4 0 3\nC1 3 0 10m', '']]){
+  const D = net(s), r = X.transient(D); ok('order 2 ' + s.slice(0, 20), r.order === 2, r.html.replace(/<[^>]+>/g, ' ').slice(-200)); if (r.order !== 2) continue; seen[r.typ] = 1; if (tag) ok('damping ' + tag, r.typ === tag, r.typ);
+  const v = integrate(D, r.x0, r.T / 3, r.ids), a = r.at(r.T / 3); a.forEach((q, i) => ok('RLC x(t)', Math.abs(q.v - v[i]) < 1e-5 * Math.max(Math.abs(v[i]), Math.abs(r.xi[i]), Math.abs(r.x0[i]), 1e-3), `${s} ${q.v} ${v[i]}`)); ok('RLC html', !/NaN|undefined/.test(r.html)); }
+ok('all three cases', Object.keys(seen).length === 3);
+// second switching instant: C charges with τ = 1 s for 2 s, then discharges through R2
+{ const D = net('V1 1 0 10\nS1 1 2 open\nR1 2 3 1\nC1 3 0 1\nR2 3 0 1000meg'); D.parts.find(p => p.t === 'SW').t2 = '2'; const r = X.transient(D); ok('phases', r.phases === 2); const v2 = 10 * (1 - Math.exp(-2)); ok('x(2)', near(r.at(2)[0].v, v2, 1e-6), r.at(2)[0].v); ok('x after', near(r.at(3)[0].v, v2, 1e-5)); ok('events text', /Next event at t = 2 s/.test(r.html)); }
+// source transformation = Thévenin
+let done = 0; for (let i = 0; i < 200; i++){ const L = randNet(ri(0, 3), ['R', 'I', 'V', 'R']), D = net(L.join('\n') + `\nRL 2 0 7`), N = X.build(D); if (N.msgs.length) continue; const m = X.mna(N), id = N.el.find(e => e.lab === 'RL').id; if (!m) continue; const q = X.sourceTransform(N, {load: id}); ok('ST html', !/NaN|undefined/.test(q.html), L.join('|')); if (!isFinite(q.Rt)) continue; done++; ok('ST load current', Math.abs(q.Vt / (q.Rt + 7) - m.I[id]) < 1e-7 * Math.max(1, Math.abs(m.I[id])) || near(q.Vt / (q.Rt + 7), -m.I[id], -1), `${L.join('|')} ${q.Vt} ${q.Rt} ${m.I[id]}`); } ok('ST finished', done > 80, done);
+// equation checker: correct at any scale, first wrong term named
+{ const N = X.build(net('V1 1 0 42\nR1 1 2 6\nR2 2 0 3\nR3 2 3 4\nV2 0 3 10')); for (const m of ['nodal', 'mesh']){ const r = X[m](N, {}); ok(m + ' eqs', r.eqs.length >= 1 && r.eqs.every(q => q.n), JSON.stringify(r.eqs)); r.eqs.forEach(q => { const sc = k => ({c: q.l.c * k, t: Object.fromEntries(Object.entries(q.l.t).map(([a, b]) => [a, b * k]))}); [1, -1, 6, -0.25].forEach(k => ok(m + ' accepted ×' + k, X.checkEquation(r.eqs, r.vars, sc(k)).ok));
+  if (m === 'mesh'){ const w = sc(1), k0 = Object.keys(w.t).find(k => Math.abs(w.t[k]) > 0); if (Object.values(w.t).filter(Boolean).length > 1){ w.t[k0] *= -1; const c = X.checkEquation(r.eqs, r.vars, w); ok('wrong sign found', !c.ok && /sign|coefficient/.test(c.msg), c.msg); } const z = sc(1); z.c *= 1.5; ok('wrong constant', !X.checkEquation(r.eqs, r.vars, z).ok); } }); } }
+// op-amp rails, meter loading, exponential diode, K from k′
+{ const N = net('V1 1 0 5\nR1 1 2 1k\nR2 2 0 1k'), v = N.parts.find(p => p.lab === 'R2'); N.parts.push({...v, id: 99, t: 'VM', lab: 'VM1', rin: '1k', x: v.x + 400}); const p = X.pinsOf(v), q = X.pinsOf(N.parts[N.parts.length - 1]); N.wires.push({id: 5001, a: p[0], b: q[0]}, {id: 5002, a: p[1], b: q[1]}); const B = X.build(N), R = X.mna(B); ok('voltmeter loading', near(R.Vd[99], 5 / 3, 1e-9), R && R.Vd[99]); }
+{ const D = net('V1 1 0 10\nR1 1 2 1k\nD1 2 0'), d = D.parts.find(p => p.t === 'D'); Object.assign(d, {exp: true, Is: '1e-14', nn: '1', Td: '25'}); const N = X.build(D), r = X.dcSolve(N), i = r.op.rd[0].id, vd = r.op.rd[0].vd; ok('diode equation', near(i, 1e-14 * (Math.exp(vd / X._.VTH(25)) - 1), 1e-4), i); ok('diode KVL', near(i, (10 - vd) / 1000, 1e-6)); }
+{ const D = {parts: [{id: 1, t: 'M', x: 0, y: 0, rot: 0, lab: 'M1', ch: 'n', vt: '2', kp: '100u', wl: '10'}], wires: []}; ok('K = ½k′W/L', near(X.build(D).nl[0].K, 5e-4)); }
+// text fixes: no double minus, magnitudes in the power column, consecutive steps
+for (let i = 0; i < 80; i++){ const L = randNet(ri(1, 3), ['I', 'R']).map(l => l[0] === 'I' ? l.replace(/ (\d+)$/, ' -$1') : l), N = X.build(net(L.join('\n'))); if (N.msgs.length) continue; for (const m of ['nodal', 'mesh', 'thevenin', 'seriesParallel']){ let r; try { r = X[m](N, {load: N.el.find(e => e.t === 'R').id}); } catch (e){ ok(m + ' throws', false, e.message); continue; } const t = r.html.replace(/<[^>]+>/g, ''); ok(m + ' power sign', !/−[\d.]+ \w?W (supplied|absorbed)/.test(t)); if (m !== 'mesh' && m !== 'thevenin') ok(m + ' double sign', !/− \(−|− −|\+ −/.test(t.split('Standard form')[0]), t.slice(0, 600)); const st = [...r.html.replace(/<details[\s\S]*?<\/details>/g, '').matchAll(/Step (\d+) —/g)].map(q => +q[1]); ok(m + ' steps', st.every((s, k) => s === k + 1), st); } }
+console.log(`${n - bad}/${n} extended circuit checks passed`); process.exit(bad ? 1 : 0);

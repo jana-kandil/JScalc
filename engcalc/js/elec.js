@@ -28,23 +28,26 @@ const PAL = [
   ['T', 'Terminal a/b', '<path d="M1 10h12"/><circle cx="17" cy="10" r="4"/><path d="M24 4l6 12M30 4l-6 12" style="stroke-width:0"/>'],
   ['W', 'Wire', '<path d="M2 16h12V4h20"/><circle cx="2" cy="16" r="2"/><circle cx="34" cy="4" r="2"/>']
 ];
-const METHODS = [['nodal', 'Nodal'], ['mesh', 'Mesh'], ['thevenin', 'Thévenin'], ['superposition', 'Superposition'], ['seriesParallel', 'Series/Parallel'], ['transient', 'Transient (RC/RL)']];
+const METHODS = [['nodal', 'Nodal'], ['mesh', 'Mesh'], ['thevenin', 'Thévenin'], ['superposition', 'Superposition'], ['seriesParallel', 'Series/Parallel'], ['sourceTransform', 'Source transformation'], ['transient', 'Transient (RC, RL, RLC)'], ['ac', 'AC (phasors)']];
 const DEPT = {E: 'VCVS  v = k·vx', H: 'CCVS  v = k·ix', G: 'VCCS  i = k·vx', F: 'CCCS  i = k·ix'};
 
 v.innerHTML = `<div class="cbar"><div class="ctool">${PAL.map(([t, n, s]) => `<button class="pal" data-t="${t}" aria-pressed="false" title="${n}"><svg viewBox="0 0 36 20">${s}</svg>${n}</button>`).join('')}
  </div><div class="cact">
- <button class="btn sm ub" id="eundo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" class="bi"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button><button class="btn sm ub" id="eredo" title="Redo (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" class="bi"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>Redo</button><button class="btn sm" id="elib" title="Search every component: description, formula, place it">Library</button><button class="btn sm" id="efit">Fit</button><button class="btn sm" id="eclr">Clear All</button><button class="btn sm" id="espice" title="Export a SPICE netlist (ngspice, LTspice)">SPICE</button>
+ <button class="btn sm ub" id="eundo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" class="bi"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button><button class="btn sm ub" id="eredo" title="Redo (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" class="bi"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>Redo</button><button class="btn sm" id="enet" title="Type the circuit as a netlist">Netlist</button><button class="btn sm" id="elib" title="Search every component: description, formula, place it">Library</button><button class="btn sm" id="efit">Fit</button><button class="btn sm" id="eclr">Clear All</button><button class="btn sm" id="espice" title="Export a SPICE netlist (ngspice, LTspice)">SPICE</button>
  <select class="inp" id="epre" aria-label="Load a lecture example" style="width:auto;min-width:180px;flex:none;min-height:38px;font-size:14px"><option value="">Lecture Examples…</option>
-  <option value="sp">Series/Parallel + division</option><option value="nodal">Nodal: 3.1 A / −1.4 A</option><option value="supernode">Supernode (10 V between two nodes)</option><option value="mesh">Mesh: 42 V / 10 V</option><option value="smesh">Supermesh: shared 7 A source</option><option value="thev">Thévenin with a dependent source (vx/4)</option><option value="bridge">Wheatstone bridge</option><option value="lab">Lab circuit (9 V + 3.7 V)</option><option value="dclc">DC steady state: L short, C open (energy)</option><option value="rc">RC: switch opens, C discharges</option><option value="rcc">RC: switch closes, C charges</option><option value="rl">RL: switch closes, current builds up</option><option value="opinv">Op-amp: inverting amplifier</option><option value="opnon">Op-amp: non-inverting amplifier</option><option value="capeq">Capacitors in series/parallel (Ceq)</option><option value="diode">Diode + resistor</option><option value="zener">Zener regulator (5.1 V)</option><option value="led">LED with series resistor</option><option value="bjt">NPN common emitter (β = 100)</option><option value="nmos">NMOS with drain resistor</option><option value="ntc">Thermistor (NTC) divider + voltmeter</option><option value="pot">Potentiometer divider</option><option value="meters">Ammeter, voltmeter &amp; fuse</option></select>
+  <option value="sp">Series/Parallel + division</option><option value="nodal">Nodal: 3.1 A / −1.4 A</option><option value="supernode">Supernode (10 V between two nodes)</option><option value="mesh">Mesh: 42 V / 10 V</option><option value="smesh">Supermesh: shared 7 A source</option><option value="thev">Thévenin with a dependent source (vx/4)</option><option value="bridge">Wheatstone bridge</option><option value="lab">Lab circuit (9 V + 3.7 V)</option><option value="dclc">DC steady state: L short, C open (energy)</option><option value="rc">RC: switch opens, C discharges</option><option value="rcc">RC: switch closes, C charges</option><option value="rl">RL: switch closes, current builds up</option><option value="rlc">Series RLC: switch closes (underdamped)</option><option value="acrlc">AC: series RLC, 230 V 50 Hz</option><option value="srct">Source transformation: 12 V + 3 A</option><option value="opsat">Op-amp that saturates (±12 V supply)</option><option value="opinv">Op-amp: inverting amplifier</option><option value="opnon">Op-amp: non-inverting amplifier</option><option value="capeq">Capacitors in series/parallel (Ceq)</option><option value="diode">Diode + resistor</option><option value="zener">Zener regulator (5.1 V)</option><option value="led">LED with series resistor</option><option value="bjt">NPN common emitter (β = 100)</option><option value="nmos">NMOS with drain resistor</option><option value="ntc">Thermistor (NTC) divider + voltmeter</option><option value="pot">Potentiometer divider</option><option value="meters">Ammeter, voltmeter &amp; fuse</option></select>
 </div></div>
 <div class="ewrap"><div class="ecv"><svg id="esvg" class="full"><defs><pattern id="egrid" width="${S}" height="${S}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="1.3" style="fill:var(--grid2)"/><circle cx="${S}" cy="0" r="1.3" style="fill:var(--grid2)"/><circle cx="0" cy="${S}" r="1.3" style="fill:var(--grid2)"/><circle cx="${S}" cy="${S}" r="1.3" style="fill:var(--grid2)"/></pattern>
   <marker id="earr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--g2)"/></marker></defs>
   <rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#egrid)"/><g id="ew"></g><g id="ep"></g><g id="eann"></g><g id="eghost" style="opacity:.5;pointer-events:none"></g><g class="fxlayer"></g><path id="etmp" class="ew" style="stroke-dasharray:6 5;stroke:var(--sel)" d=""/></svg>
   <div class="ehint" id="ehint"></div><div class="efab row" id="efab" hidden></div></div>
  <aside class="esd"><div id="eprop" class="eprop"></div>
+  <label class="emsel phonly">Method <select class="inp" id="emsel" aria-label="Method">${METHODS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
   <div class="tabs" id="etabs" role="tablist">${METHODS.map(([k, n]) => `<button role="tab" data-m="${k}" aria-selected="false">${n}</button>`).join('')}</div>
-  <div class="eopt"><label><input type="checkbox" id="esym"> Show symbols (R<sub>1</sub>, V<sub>1</sub>…) instead of numbers</label></div>
-  <div class="scroll eout" id="eout"></div></aside></div>`;
+  <div class="eopt" id="eopt"><label data-for="sym"><input type="checkbox" id="esym"> Show symbols (R<sub>1</sub>, V<sub>1</sub>…) instead of numbers</label>
+   <label data-for="ac" hidden>f (Hz) <input class="inp" id="efreq" inputmode="decimal" autocomplete="off" style="width:84px"></label><label data-for="ac" hidden>Values are <select class="inp" id="erms"><option value="1">RMS</option><option value="">peak</option></select></label>
+   <label data-for="mesh" hidden>Mesh current names <input class="inp" id="emn" placeholder="i1, i2, i3" autocomplete="off" spellcheck="false" style="width:120px"></label></div>
+  <div class="scroll eout" id="eoutw"><div id="esh"></div><div id="eout"></div><details class="echk nocopy" id="echk" hidden><summary>Check my equations</summary><p class="nt" id="echkh"></p><textarea class="inp" id="echkt" rows="3" spellcheck="false" autocomplete="off" aria-label="Your equations, one per line"></textarea><div id="echkr" role="status"></div></details></div></aside></div>`;
 
 const SPL = EC.fx.split(v.querySelector('.ewrap'), v.querySelector('.ecv'), 'elec', 'Answers & Steps');
 const svg = $('#esvg'), gw = $('#ew'), gp = $('#ep'), ga = $('#eann'), tmp = $('#etmp');
@@ -177,8 +180,8 @@ function render(){
     const S0 = sel && sel.k === 'p' && sel.id === p.id, tw = TW3(p.t);
     const hit = (p.t === 'Q' || p.t === 'M' || p.t === 'POT') ? `<rect class="hit" x="${p.x - 44}" y="${p.y - 44}" width="88" height="88"/>` : p.t === 'OA' ? ((p.rot || 0) % 2 ? `<rect class="hit" x="${p.x - 62}" y="${p.y - 82}" width="124" height="164"/>` : `<rect class="hit" x="${p.x - 82}" y="${p.y - 62}" width="164" height="124"/>`) : tw ? (() => { const [a, b] = X.rot(22, 44, p.rot || 0); return `<rect class="hit" x="${p.x - Math.abs(a)}" y="${p.y - Math.abs(b)}" width="${2 * Math.abs(a)}" height="${2 * Math.abs(b)}"/>`; })() : `<circle class="hit" cx="${p.x}" cy="${p.y + 8}" r="18"/>`;
     const pins = X.pinsOf(p).map(q => open.has(q.x + ',' + q.y) ? `<circle class="epin open" cx="${q.x}" cy="${q.y}" r="5.5"/>` : `<circle class="epin" cx="${q.x}" cy="${q.y}" r="3"/>`).join('');
-    const tag = (meth === 'thevenin' && C.load === p.id) ? `<text class="etag" x="${p.x}" y="${p.y + ((p.rot || 0) % 2 ? 34 : 4)}" text-anchor="middle" dx="${(p.rot || 0) % 2 ? 0 : -30}">R<tspan baseline-shift="sub" font-size="9">L</tspan></text>` : (meth === 'superposition' && C.target === p.id) ? `<text class="etag" x="${p.x}" y="${p.y + ((p.rot || 0) % 2 ? 34 : 4)}" text-anchor="middle" dx="${(p.rot || 0) % 2 ? 0 : -30}">★</text>` : '';
-    return `<g class="epart ${S0 ? 'sel' : ''} ${(meth === 'thevenin' && C.load === p.id) ? 'load' : ''}${EC.fx.glowAttr('e' + p.id)}" data-p="${p.id}">${hit}${tw ? `<g transform="translate(${p.x} ${p.y}) rotate(${(p.rot || 0) * 90})${p.flip && p.t !== 'OA' ? ' scale(-1 1)' : ''}">${body(p)}</g>` : ''}${upright(p)}${pins}${tag}</g>`;
+    const tag = ((meth === 'thevenin' || meth === 'sourceTransform') && C.load === p.id) ? `<text class="etag" x="${p.x}" y="${p.y + ((p.rot || 0) % 2 ? 34 : 4)}" text-anchor="middle" dx="${(p.rot || 0) % 2 ? 0 : -30}">R<tspan baseline-shift="sub" font-size="9">L</tspan></text>` : (meth === 'superposition' && C.target === p.id) ? `<text class="etag" x="${p.x}" y="${p.y + ((p.rot || 0) % 2 ? 34 : 4)}" text-anchor="middle" dx="${(p.rot || 0) % 2 ? 0 : -30}">★</text>` : '';
+    return `<g class="epart ${S0 ? 'sel' : ''} ${((meth === 'thevenin' || meth === 'sourceTransform') && C.load === p.id) ? 'load' : ''}${EC.fx.glowAttr('e' + p.id)}" data-p="${p.id}">${hit}${tw ? `<g transform="translate(${p.x} ${p.y}) rotate(${(p.rot || 0) * 90})${p.flip && p.t !== 'OA' ? ' scale(-1 1)' : ''}">${body(p)}</g>` : ''}${upright(p)}${pins}${tag}</g>`;
   }).join('');
   props();
   placeFab();
@@ -211,7 +214,7 @@ function annotate(res){
     res.M.forEach((m, i) => {
       const r = Math.max(10, Math.min(18, Math.sqrt(m.A) / 6)), x = m.cx, y = m.cy;
       const val = last.mesh && isFinite(last.mesh[i]) ? X.unit(last.mesh[i], 'A') : '';
-      s += `<path class="emesh" d="M${x - r} ${y}A${r} ${r} 0 1 1 ${x} ${y + r}" marker-end="url(#earr)"/><text class="emt" x="${x}" y="${y + 5}" text-anchor="middle">i<tspan baseline-shift="sub" font-size="10">${m.n}</tspan></text>${val ? `<text class="emv" x="${x}" y="${y + r + 16}" text-anchor="middle">${val}</text>` : ''}`;
+      s += `<path class="emesh" d="M${x - r} ${y}A${r} ${r} 0 1 1 ${x} ${y + r}" marker-end="url(#earr)"/><text class="emt" x="${x}" y="${y + 5}" text-anchor="middle">${mnames()[i] ? esc(mnames()[i]) : `i<tspan baseline-shift="sub" font-size="10">${m.n}</tspan>`}</text>${val ? `<text class="emv" x="${x}" y="${y + r + 16}" text-anchor="middle">${val}</text>` : ''}`;
     });
   } else if (res && res.nm){
     const ref = res.ref;
@@ -235,7 +238,9 @@ function schedule(){ clearTimeout(tmr); tmr = setTimeout(solve, 40); }
 function solve(){
   if (!v.classList.contains('act')) return;
   N = X.build(C);
-  const o = {sym};
+  const o = {sym, names: mnames(), f: X.parseVal(freq), rms};
+  if (meth === 'ac') o.target = sel && sel.k === 'p' ? sel.id : null;
+  if (meth === 'sourceTransform') o.load = C.load && N.el.some(e => e.id === C.load && e.t === 'R') ? C.load : null;
   if (meth === 'thevenin') o.load = C.load && N.el.some(e => e.id === C.load && e.t === 'R') ? C.load : null;
   if (meth === 'superposition') o.target = C.target && N.el.some(e => e.id === C.target) ? C.target : null;
   let res;
@@ -243,6 +248,7 @@ function solve(){
   const eqMode = meth === 'seriesParallel' && C.parts.some(p => p.t === 'T') && !C.parts.some(p => (X.ACT[p.t] && p.t !== 'R') || p.t === 'OA' || X.NL[p.t]);
   try {
     if (meth === 'transient') res = X.transient(C, o);
+    else if (meth === 'ac') res = X.ac(C, o);
     else if (eqMode){ N = X.build(C, {all: true}); res = X.equivalent(N); res.eqMode = true; }
     else res = X[meth](N, o);
   } catch (err) { res = {html: `<p class="nt err">Solver error: ${esc(err.message)}</p>`}; console.error(err); }
@@ -252,11 +258,11 @@ function solve(){
     // mesh current values for the canvas = solved branch-consistent values
     last.mesh = meshValues(res, N);
   }
-  $('#eout').innerHTML = answers(res) + res.html;
+  $('#eout').innerHTML = answers(res) + extra() + res.html; last.res = res; optbar(); check();
   // nodal-type annotations for every method except mesh (they share node numbering)
   if (res.eqMode){ N = X.build(C); res.nm = null; }
-  if (meth !== 'mesh' && !res.nm && N.el.length){ const r0 = X.pickRef(N), nn = X.nodeNames(N, r0.ref); res.nm = nn.nm; res.ref = r0.ref; if (!res.R) res.R = last.dc && last.dc.R; if (meth === 'thevenin') res.R = null; }
-  annotate(res);
+  if (meth !== 'mesh' && meth !== 'ac' && !res.nm && N.el.length){ const r0 = X.pickRef(N), nn = X.nodeNames(N, r0.ref); res.nm = nn.nm; res.ref = r0.ref; if (!res.R) res.R = last.dc && last.dc.R; if (meth === 'thevenin') res.R = null; }
+  if (res.ac) annotate(Object.assign({}, res, {R: null})); else annotate(res);
   hint();
 }
 // live answer card on top of the worked solution: the numbers first, the method's steps below
@@ -265,6 +271,9 @@ function answers(res){
   const card = () => `<div class="eans">${rows.map(([h, l]) => `${h ? `<h4>${h}</h4>` : ''}<div class="ch">${l.filter(Boolean).join('')}</div>`).join('')}<p class="hint" style="margin:4px 0 0">Updates live as you edit the drawing.</p></div>`;
   if (res && res.eqMode){ if (isFinite(res.eq)) rows.push(['Equivalent between a and b', [`<span>${res.kind}<sub>eq</sub> = <b>${u(res.eq, {R: 'Ω', C: 'F', L: 'H'}[res.kind])}</b></span>`]]); return rows.length ? card() : ''; }
   if (meth === 'transient' && res && isFinite(res.tau)) rows.push(['First-order response (t > 0)', [`<span>${res.xs}(t) = <b>${res.xt} ${res.u}</b></span>`, `<span>τ = <b>${u(res.tau, 's')}</b></span>`, `<span>${res.xs}(0<sup>+</sup>) = <b>${u(res.x0, res.u)}</b></span>`, `<span>${res.xs}(∞) = <b>${u(res.xi, res.u)}</b></span>`, `<span>R<sub>th</sub> = <b>${u(res.Rt, 'Ω')}</b></span>`]]);
+  if (meth === 'transient' && res && res.order === 2) rows.push([`Second-order response (${res.nmT})`, [...res.lines.map(l => `<span>${l}</span>`), `<span>α = <b>${X.num(res.al)} s⁻¹</b></span>`, `<span>ω<sub>0</sub> = <b>${X.num(res.w0)} rad/s</b></span>`, `<span>ζ = <b>${X.num(res.ze)}</b></span>`]]);
+  if (meth === 'ac'){ if (res && res.Zeq) rows.push(['Impedance between a and b', [`<span>Z = <b>${X.rect(res.Zeq, 'Ω')}</b> = <b>${X.pol(res.Zeq, 'Ω')}</b></span>`]]); if (res && res.rows) rows.push(['Node voltages (phasors)', res.rows.map(q => `<span>${q[0]} = <b>${q[1]}</b></span>`)]); if (res && isFinite(res.pf)) rows.push(['', [`<span>Power factor = <b>${X.num(res.pf)}</b></span>`]]); return rows.length ? card() : ''; }
+  if (meth === 'sourceTransform' && res && isFinite(res.Vt)) rows.push(['Equivalent seen by the load', [`<span>V<sub>th</sub> = <b>${u(res.Vt, 'V')}</b></span>`, `<span>R<sub>th</sub> = <b>${u(res.Rt, 'Ω')}</b></span>`]]);
   if (!N || !N.el.length || N.msgs.length) return rows.length ? card() : '';
   const dc = last.dc || {}, full = dc.R || null, NL = dc.N || N;
   if (meth === 'thevenin' && res && isFinite(res.Vt)) rows.push(['Equivalent at a–b', [`<span>V<sub>th</sub> = <b>${u(res.Vt, 'V')}</b></span>`, `<span>R<sub>th</sub> = <b>${u(res.Rt, 'Ω')}</b></span>`, isFinite(res.In) ? `<span>I<sub>N</sub> = <b>${u(res.In, 'A')}</b></span>` : '', isFinite(res.Rt) && res.Rt > 0 ? `<span>P<sub>max</sub> (R<sub>L</sub> = R<sub>th</sub>) = <b>${u(res.Vt * res.Vt / (4 * res.Rt), 'W')}</b></span>` : '']]);
@@ -282,8 +291,10 @@ function answers(res){
     const mtr = st.filter(q => q.s.t === 'AM' || q.s.t === 'VM' || q.s.t === 'FU');
     if (mtr.length) rows.push(['Meters &amp; fuses', mtr.map(q => `<span class="${q.s.id === sid ? 'on' : ''}">${X.sub(q.s.lab)}${q.s.t === 'AM' ? ' reads' : q.s.t === 'VM' ? ' reads' : ''}: <b>${q.s.t === 'VM' ? uu(q.v, 'V') : uu(q.i, 'A')}</b>${q.blown ? ' <span class="err">exceeds its rating — it would blow</span>' : ''}</span>`)]);
     last.st = st;
+    if (dc.sat && dc.sat.length) rows.push(['Op-amp supply', dc.sat.map(q => `<span class="err">${X.sub(q.lab)} saturates at ${u(q.v, 'V')} (it would need ${u(q.want, 'V')})</span>`)]);
+    const lq = mtr.filter(q => q.s.rin && isFinite(q.v)); if (lq.length) rows.push(['Effect of the real meters', lq.map(q => { const id = loadErr(q.s.id, q.s.t); return isFinite(id) ? `<span>${X.sub(q.s.lab)}: ideal reading <b>${u(id, q.s.t === 'VM' ? 'V' : 'A')}</b>, loading error <b>${X.num(100 * ((q.s.t === 'VM' ? q.v : q.i) - id) / id, 3)}%</b></span>` : ''; })]);
     const st2 = st.filter(q => !(q.s.t === 'AM' || q.s.t === 'VM' || q.s.t === 'FU'));
-    if (st2.length) rows.push([`${meth === 'transient' ? 'Before t = 0 — ' : ''}capacitors, inductors &amp; switches (DC steady state: C open, L short)`, st2.map(q => `<span class="${q.s.id === sid ? 'on' : ''}">${X.sub(q.s.lab)}${q.s.t === 'SW' ? ` (${q.s.closed ? 'closed' : 'open'})` : ''}: ` +
+    if (st2.length) rows.push([`${meth === 'transient' ? 'Before t = 0 — ' : ''}capacitors, inductors &amp; switches (DC steady state: C open, L short)${meth !== 'transient' && st2.some(q => q.s.t !== 'SW') ? ' — for what happens over time open the Transient tab' : ''}`, st2.map(q => `<span class="${q.s.id === sid ? 'on' : ''}">${X.sub(q.s.lab)}${q.s.t === 'SW' ? ` (${q.s.closed ? 'closed' : 'open'})` : ''}: ` +
       (q.s.t === 'C' ? `v = <b>${uu(q.v, 'V')}</b>, i = <b>0 A</b>, w = <b>${uu(q.w, 'J')}</b>` : q.s.t === 'L' ? `i = <b>${uu(q.i, 'A')}</b>, v = <b>0 V</b>, w = <b>${uu(q.w, 'J')}</b>` : q.s.closed ? `i = <b>${uu(q.i, 'A')}</b>, v = <b>0 V</b>` : `v = <b>${uu(q.v, 'V')}</b>, i = <b>0 A</b>`) + '</span>')]);
   } else if (meth !== 'transient') rows.push(['', ['<span class="err">The circuit as drawn has no unique solution yet (a floating part or an open loop). Connect every red pin to the circuit and add a ground.</span>']]);
   return rows.length ? card() : '';
@@ -302,6 +313,60 @@ function meshValues(res, N){
   try { const x = gauss(A, b); return x || []; } catch (e) { return []; }
 }
 function gauss(A, b){ const n = A.length, M = A.map((r, i) => [...r, b[i]]); for (let c = 0; c < n; c++){ let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; if (Math.abs(M[p][c]) < 1e-14) return null; [M[c], M[p]] = [M[p], M[c]]; for (let r = 0; r < n; r++){ if (r === c) continue; const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } } return M.map((r, i) => r[n] / r[i]); }
+// ---------- extras under the answers: load line, sensor sweep ----------
+function loadErr(id, t){ // the reading of the same meter if it were ideal
+  try { const M = X.build({parts: C.parts.map(p => p.id === id ? Object.assign({}, p, {rin: ''}) : p), wires: C.wires}), R = X.dcSolve(M).R, q = X.storage(M, R).find(z => z.s.id === id); return t === 'VM' ? q.v : q.i; } catch (e){ return NaN; }
+}
+const SWP = {ntc: ['T', 0, 100, '°C'], ptc: ['T', 0, 100, '°C'], rtd: ['T', -50, 200, '°C'], tc: ['T', 0, 500, '°C'], ldr: ['lux', 1, 1000, 'lx', true]};
+function extra(){
+  let h = ''; if (meth === 'ac' || meth === 'transient') return h;
+  const op = last.dc && last.dc.op, p = sel && sel.k === 'p' ? part(sel.id) : null;
+  if (op && op.rd && !op.fail){ const q = op.rd.filter(r => r.d.t === 'Q'), one = q.find(r => p && r.d.id === p.id) || (q.length === 1 ? q[0] : null); if (one){ try { const L = X.loadLine(N, op, one.d.id); if (L) h += L.html; } catch (e){ console.error(e); } } }
+  if (p && SWP[p.model]){ const [k, a, b, un, lg] = SWP[p.model], pts = X.sweep(C, p.id, k, a, b, 60, lg);
+    if (pts){ const lo = Math.min(...pts.map(q => q[1])), hi = Math.max(...pts.map(q => q[1])), W = 320, Hh = 160, x = v => 50 + (W - 62) * (lg ? Math.log(v / a) / Math.log(b / a) : (v - a) / (b - a)), y = v => Hh - 26 - (Hh - 42) * (hi > lo ? (v - lo) / (hi - lo) : .5), tx = (X0, Y0, t, an) => `<text x="${X0}" y="${Y0}" text-anchor="${an}">${t}</text>`;
+      h += `<div class="st"><h4>${esc(p.lab)}: voltage across it against ${k === 'T' ? 'temperature' : 'light'}</h4><div class="eqvs"><div><svg class="eqv tplot" viewBox="0 0 ${W} ${Hh}"><path d="M50 12V${Hh - 26}H${W - 8}" style="fill:none"/><path d="${pts.map((q, i) => (i ? 'L' : 'M') + x(q[0]).toFixed(1) + ' ' + y(q[1]).toFixed(1)).join('')}" style="fill:none;stroke:var(--acc);stroke-width:2.2"/>${tx(46, y(hi) + 6, X.unit(hi, 'V', 3), 'end')}${hi > lo ? tx(46, y(lo), X.unit(lo, 'V', 3), 'end') : ''}${tx(50, Hh - 8, a + ' ' + un, 'start')}${tx(W - 8, Hh - 8, b + ' ' + un, 'end')}</svg><div class="mut">Average sensitivity ${X.unit((pts[60][1] - pts[0][1]) / (b - a), 'V/' + un, 3)}</div></div></div></div>`; } }
+  return h;
+}
+// ---------- options bar + “check my equations” ----------
+let freq = EC.store.get('elec.f', '50'), rms = EC.store.get('elec.rms', true), mtext = EC.store.get('elec.mn', '');
+const mnames = () => mtext.split(/[,\s]+/).filter(Boolean).map(t => t.replace(/[^A-Za-z0-9_]/g, ''));
+function optbar(){ $('#eopt').querySelectorAll('[data-for]').forEach(l => { const f = l.dataset.for; l.hidden = f === 'ac' ? meth !== 'ac' : f === 'mesh' ? meth !== 'mesh' : !['nodal', 'mesh', 'thevenin', 'superposition'].includes(meth); }); $('#eopt').hidden = ![...$('#eopt').querySelectorAll('[data-for]')].some(l => !l.hidden); }
+$('#efreq').value = freq; $('#erms').value = rms ? '1' : ''; $('#emn').value = mtext;
+$('#efreq').addEventListener('input', e => { freq = e.target.value; EC.store.set('elec.f', freq); schedule(); });
+$('#erms').addEventListener('change', e => { rms = !!e.target.value; EC.store.set('elec.rms', rms); schedule(); });
+$('#emn').addEventListener('input', e => { mtext = e.target.value; EC.store.set('elec.mn', mtext); schedule(); });
+const show = k => meth === 'mesh' ? (mnames()[+k.slice(1) - 1] || k) : k;
+function linOf(src, res){ // “(v1-10)/2 + v1/5 = 3” → linear form in the unknowns
+  const m = EC.prep(src).split('='); if (m.length !== 2 || !m[1].trim()) throw new Error('write one “=” in each equation');
+  const vars = res.vars, sc = new Map([['p', 1e-12], ['n', 1e-9], ['u', 1e-6], ['m', 1e-3], ['k', 1e3], ['M', 1e6]]); N.el.forEach(e => { if (isFinite(e.val)) sc.set(e.lab, e.val); });
+  const code = EC.R.parse(`(${m[0].replace(/µ/g, 'u')}) - (${m[1].replace(/µ/g, 'u')})`).compile(), names = new Map(vars.map(k => [k, show(k)]));
+  const at = x => { const s = new Map(sc), full = Object.fromEntries(vars.map((k, i) => [k, x[i]])); vars.forEach((k, i) => { s.set(k, x[i]); s.set(k.toUpperCase(), x[i]); s.set(names.get(k), x[i]); });
+    N.ctrls.forEach(q => { const d = res.defs[q.key]; if (d){ const v = d.c + Object.keys(d.t).reduce((t, k) => t + d.t[k] * (full[k] || 0), 0); s.set(q.name, v); s.set(q.name.replace(/[₀-₉ₓ]/g, 'x'), v); } });
+    let y; try { y = code.evaluate(s); } catch (e){ throw new Error(/Undefined symbol (\S+)/.test(e.message) ? `“${RegExp.$1}” is not an unknown here. Use ${[...names.values()].join(', ')}` : e.message); } if (typeof y !== 'number' || !isFinite(y)) throw new Error('that is not a number'); return y; };
+  const z = vars.map(() => 0), c = at(z), t = {}; vars.forEach((k, i) => { const e = [...z]; e[i] = 1; t[k] = at(e) - c; });
+  const r = vars.map((_, i) => 2 + i * 1.7), want = c + vars.reduce((s, k, i) => s + t[k] * r[i], 0); if (Math.abs(at(r) - want) > 1e-6 * Math.max(1, Math.abs(want))) throw new Error('the equation must be linear in the unknowns');
+  return {t, c};
+}
+function check(){
+  const box = $('#echk'), res = last && last.res, can = (meth === 'nodal' || meth === 'mesh') && res && res.eqs && res.eqs.length && res.R; box.hidden = !can; if (!can) return;
+  const ex = res.vars.map(show); $('#echkh').innerHTML = `Type your ${meth} equations, one per line, with the unknowns <b>${ex.map(esc).join(', ')}</b> as marked on the drawing. Any scale or arrangement is fine, and R1 or V1 stand for their values.`;
+  $('#echkt').placeholder = meth === 'nodal' ? '(v1 - v2)/5 + v1/2 = 3.1' : '6*i1 + 3*(i1 - i2) = 42';
+  const lines = $('#echkt').value.split('\n').map(s => s.trim()).filter(Boolean), sol = res.vars.map((k, i) => meth === 'mesh' ? (last.mesh || [])[i] : res.R.v[+Object.keys(res.nm).find(n => 'v' + res.nm[n] === k)]), hit = new Set();
+  let h = lines.map((s, i) => { let c; try { c = X.checkEquation(res.eqs, res.vars, linOf(s, res), sol.every(isFinite) ? sol : null, show); } catch (e){ c = {ok: false, msg: e.message}; } if (c.ok && c.n) hit.add(c.n); return `<p class="nt"><b class="${c.ok ? 'okc' : 'err'}">${c.ok ? '✓' : '✗'} ${i + 1}</b> ${esc(c.msg)}</p>`; }).join('');
+  if (lines.length && hit.size) h += `<p class="nt mut">${hit.size === res.eqs.length ? 'All the equations are there. You can solve the system now.' : `${hit.size} of ${res.eqs.length} equations found.`}</p>`;
+  $('#echkr').innerHTML = h;
+}
+$('#echkt').addEventListener('input', check);
+// ---------- netlist window ----------
+$('#enet').addEventListener('click', () => {
+  const o = document.createElement('div'); o.className = 'sovl sv'; o.innerHTML = `<div class="sovl-in netin" role="dialog" aria-modal="true" aria-label="Netlist"><h2>Type the circuit</h2><p class="mut">One part per line: name, node +, node −, value. Node 0 is the ground.</p><textarea class="inp" rows="8" spellcheck="false" aria-label="Netlist">V1 1 0 12\nR1 1 2 2k\nR2 2 0 4.7k\nI1 0 2 3m</textarea><p class="hint">R, V, I, C, L, D, S (switch: open / closed). Dependent sources: E, G (voltage-controlled), H, F (current-controlled), for example <b>G1 0 2 R1 0.25</b>.</p><p class="err" role="alert"></p><div class="row"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Draw it</button></div></div>`;
+  document.body.appendChild(o); const ta = o.querySelector('textarea'), bye = () => { o.remove(); $('#enet').focus(); }; ta.focus(); ta.select();
+  o.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') bye(); });
+  o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-x]')) return bye(); if (!e.target.closest('[data-ok]')) return;
+    try { C = X.fromNetlist(ta.value); } catch (err){ o.querySelector('.err').textContent = err.message; return; } reId(); sel = null; save(); bye(); render(); fit(); });
+});
+EC.share && EC.share.bar($('#esh'), () => [$('#eout')], () => 'Circuit solution: ' + METHODS.find(m => m[0] === meth)[1], () => { const q = svg.cloneNode(true), b = svg.getBoundingClientRect(); q.querySelectorAll('.hit,#eghost,.fxlayer,#etmp,rect[fill^=url]').forEach(n => n.remove()); q.removeAttribute('class'); q.setAttribute('width', b.width); return q.outerHTML.replace(/<path class="ew[^"]*"/g, '$& style="fill:none"').replace(/<g class="epart/g, '<g style="fill:none" class="epart'); });
+{ const b = document.createElement('button'); b.className = 'btn sm phonly'; b.id = 'efull'; const set = on => { v.querySelector('.ewrap').classList.toggle('full', on); b.textContent = on ? 'Show the drawing' : 'Full screen'; b.setAttribute('aria-pressed', on); window.dispatchEvent(new Event('resize')); }; b.addEventListener('click', () => set(!v.querySelector('.ewrap').classList.contains('full'))); set(false); const h = $('#esh .shbar'); h && h.append(b); }
 let lib = null; // a library item waiting to be placed: {name, props}
 const PNAME = {D: 'diode', Q: 'transistor', M: 'MOSFET', POT: 'potentiometer', AM: 'ammeter', VM: 'voltmeter', FU: 'fuse', R: 'resistor', V: 'voltage source', I: 'current source', G: 'dependent source', C: 'capacitor', L: 'inductor', SW: 'switch', OA: 'op-amp', GND: 'ground', T: 'terminal'};
 function hint(){
@@ -334,19 +399,25 @@ function props(){
     if (p.dk === 'zener' || p.dk === 'tvs') s += `<label class="field">V<sub>Z</sub> (V) ${inp('vz', p.vz, '5.1', 54)}</label>`;
   }
   if (p.t === 'Q') s += `<label class="field">Type ${sel_('pol', [['npn', 'NPN'], ['pnp', 'PNP']], p.pol || 'npn')}</label><label class="field">β ${inp('beta', p.beta == null ? 100 : p.beta, '100', 54)}</label><label class="field">V<sub>BE</sub> ${inp('vbe', p.vbe == null ? 0.7 : p.vbe, '0.7', 48)}</label><label class="field">V<sub>CE(sat)</sub> ${inp('vsat', p.vsat == null ? 0.2 : p.vsat, '0.2', 48)}</label>`;
-  if (p.t === 'M') s += `<label class="field">Channel ${sel_('ch', [['n', 'N'], ['p', 'P']], p.ch || 'n')}</label><label class="field">V<sub>t</sub> (V) ${inp('vt', p.vt == null ? (p.ch === 'p' ? -2 : 2) : p.vt, '2', 50)}</label><label class="field" title="i_D = K(v_GS − V_t)² in saturation">K (A/V²) ${inp('K', p.K == null ? '0.5m' : p.K, '0.5m', 60)}</label>`;
+  if (p.t === 'M') s += `<label class="field">Channel ${sel_('ch', [['n', 'N'], ['p', 'P']], p.ch || 'n')}</label><label class="field">V<sub>t</sub> (V) ${inp('vt', p.vt == null ? (p.ch === 'p' ? -2 : 2) : p.vt, '2', 50)}</label><label class="field" title="i_D = K(v_GS − V_t)² in saturation, with K = ½·k′·(W/L)">K = ½k′W/L (A/V²) ${inp('K', p.K == null ? '0.5m' : p.K, '0.5m', 60)}</label>`;
   if (p.t === 'POT') s += `<label class="field">Wiper ${p.pos == null ? 50 : p.pos}% <input type="range" data-f="pos" min="0" max="100" step="1" value="${p.pos == null ? 50 : p.pos}" style="width:120px"></label>`;
   if (p.t === 'FU') s += `<label class="field">Rating (A) ${inp('rating', p.rating, '1', 54)}</label>`;
+  if (p.t === 'POT'){ const ta = p.turn || 270; s += `<label class="field">Angle (°) ${inp('ang', X.num((p.pos == null ? 50 : p.pos) * ta / 100, 4), '135', 64)}</label><label class="field" title="270° for a single-turn pot, 3600° for a ten-turn pot">of total ${inp('turn', ta, '270', 60)}</label>`; }
+  if (p.t === 'AM' || p.t === 'VM') s += `<label class="field" title="Empty = ideal meter">Internal R (Ω) ${inp('rin', p.rin, p.t === 'AM' ? '0 (ideal)' : '∞ (ideal)', 92)}</label>`;
+  if (p.t === 'OA') s += `<label class="field">+ supply (V) ${inp('vp', p.vp, 'none', 60)}</label><label class="field">− supply (V) ${inp('vn', p.vn, 'none', 60)}</label>`;
+  if ((p.t === 'V' || p.t === 'I') && !p.model && meth === 'ac') s += `<label class="field">Phase (°) ${inp('ph', p.ph, '0', 60)}</label>`;
+  if (p.t === 'D' && !['zener', 'tvs'].includes(p.dk)){ s += `<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-f="exp" ${p.exp ? 'checked' : ''}> exponential</label>`; if (p.exp) s += `<label class="field">I<sub>S</sub> (A) ${inp('Is', p.Is == null ? '1e-14' : p.Is, '1e-14', 70)}</label><label class="field">n ${inp('nn', p.nn == null ? 1 : p.nn, '1', 44)}</label><label class="field">T (°C) ${inp('Td', p.Td == null ? 25 : p.Td, '25', 50)}</label>`; }
+  if (p.t === 'M') s += `<label class="field" title="k′ = μₙCₒₓ. When it is given, K = ½·k′·(W/L)">or k′ (A/V²) ${inp('kp', p.kp, '100u', 60)}</label><label class="field">W/L ${inp('wl', p.wl, '10', 48)}</label>`;
   if (p.t === 'Q' || p.t === 'M' || p.t === 'POT') s += `<button class="btn sm" data-a="flip" title="Mirror left–right">Mirror ⇋</button>`;
   if (UNIT[p.t] && !(p.t === 'V' && p.model)) s += `<label class="field">${p.model === 'rtd' ? 'R<sub>0</sub> at 0 °C' : p.model === 'ldr' ? 'R at 10 lx' : p.model ? 'R<sub>25</sub>' : 'Value'} (${UNIT[p.t]}) ${inp('val', p.val, {R: '4.7k', C: '10u', L: '5m', POT: '10k'}[p.t] || '10')}</label>`;
   if (p.t === 'C' || p.t === 'L') s += `<label class="field" title="Optional: the initial value at t = 0 if the problem gives it (Transient tab)">${p.t === 'C' ? 'v(0) V' : 'i(0) A'} ${inp('ic', p.ic, 'auto', 70)}</label>`;
   if (p.t === 'SW'){
     s += `<label class="field">State <select class="inp" data-f="closed" style="width:auto;min-height:38px;padding:4px 6px"><option value="1" ${p.closed ? 'selected' : ''}>Closed</option><option value="" ${p.closed ? '' : 'selected'}>Open</option></select></label>`;
-    s += `<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-f="tog" ${p.tog ? 'checked' : ''}> changes at t = 0</label>`;
+    s += `<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-f="tog" ${p.tog ? 'checked' : ''}> changes at t = 0</label><label class="field" title="Optional: the switch changes again at this time">and at t = ${inp('t2', p.t2, 'never', 64)} s</label>`;
   }
   if (p.t === 'OA') s += `<button class="btn sm" data-a="flip" title="Swap the + and − inputs">Swap + / −</button>`;
   if (X.DEP[p.t]){
-    const rs = C.parts.filter(q => q.t === 'R');
+    const rs = C.parts.filter(q => q.t === 'R' || (X.VCTL[p.t] && q !== p && (['V', 'I', 'C', 'L', 'VM', 'SW'].includes(q.t) || X.DEP[q.t])));
     s += `<label class="field">Type <select class="inp" data-f="t" style="width:auto;min-height:38px;padding:4px 6px;font-size:13px;direction:ltr">${Object.entries(DEPT).map(([k, n]) => `<option value="${k}" ${p.t === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
     s += `<label class="field">k ${inp('k', p.k, '0.25', 70)}</label>`;
     s += `<label class="field">${X.VCTL[p.t] ? 'v<sub>x</sub> across' : 'i<sub>x</sub> through'} <select class="inp" data-f="ctl" style="width:auto;min-height:38px;padding:4px 6px;direction:ltr"><option value="">—</option>${rs.map(q => `<option ${q.lab === p.ctl ? 'selected' : ''}>${esc(q.lab)}</option>`).join('')}</select></label>`;
@@ -360,6 +431,7 @@ const onField = e => {
   const f = e.target.dataset.f, p = sel && sel.k === 'p' ? part(sel.id) : null; if (!f || !p) return;
   let val = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (f === 'closed') val = !!val;
+  if (f === 'ang'){ const a = X.parseVal(val), tt = X.parseVal(p.turn) || 270; if (!isFinite(a)) return; p.pos = String(+Math.min(100, Math.max(0, 100 * a / tt)).toFixed(3)); save(true); gp.innerHTML = ''; render(); e.target.focus(); return; }
   if (f === 'dk'){ const k = DK[val] || DK.diode; p.vf = String(k[1]); if (k[2]) p.vz = p.vz || String(k[2]); else delete p.vz; delete p.sub; }
   if (f === 'ch'){ p.vt = val === 'p' ? '-2' : '2'; }
   if (f === 'lab' && TW3(p.t)){
@@ -488,7 +560,7 @@ svg.addEventListener('pointerdown', e => {
   if (c){ drag = {k: 'wire', a: {x: c.x, y: c.y}, sx: e.clientX, sy: e.clientY, vf: null, pin: true}; return; }
   if (gpart){
     const p = part(+gpart.dataset.p); sel = {k: 'p', id: p.id};
-    if (meth === 'thevenin' && p.t === 'R') C.load = p.id;
+    if ((meth === 'thevenin' || meth === 'sourceTransform') && p.t === 'R') C.load = p.id;
     if (meth === 'superposition' && TWO[p.t]) C.target = p.id;
     const now = Date.now(); if (lastTap.id === p.id && now - lastTap.t < 350 && TW3(p.t)){ rotate(); lastTap = {id: 0, t: 0}; return; } lastTap = {id: p.id, t: now};
     const pins = X.pinsOf(p), att = [];
@@ -623,14 +695,16 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape'){ pend = null; tmp.setAttribute('d', ''); setArm(null); sel = null; render(); }
 });
 function setMeth(m){
-  meth = m; EC.store.set('elec.m', m);
-  $('#etabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.m === m));
+  meth = m; EC.store.set('elec.m', m); delete $('#eprop').dataset.pid;
+  $('#etabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.m === m)); $('#emsel').value = m;
   render();
 }
 $('#etabs').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) setMeth(b.dataset.m); });
+$('#emsel').addEventListener('change', e => setMeth(e.target.value)); $('#emsel').value = meth;
+EC.fx.allParts && EC.fx.allParts(v);
 $('#esym').checked = sym;
 $('#esym').addEventListener('change', e => { sym = e.target.checked; EC.store.set('elec.sym', sym); schedule(); });
-const ro = new ResizeObserver(view); ro.observe(svg);
+let rh = 0; const ro = new ResizeObserver(() => { const h = svg.getBoundingClientRect().height, big = rh && h && Math.abs(h - rh) > 90; if (h) rh = h; if (big && innerWidth < 900) fit(); else view(); }); ro.observe(svg);
 
 // ---------- presets (circuits from the lectures + the lab) ----------
 function preset(k){
@@ -657,6 +731,11 @@ function preset(k){
   else if (k === 'rc'){ p('V', 0, 40, 0, 10, 'Vs'); gnd(0, 80); p('SW', 40, 0, 3, '', 'S1', {closed: true, tog: true}); p('R', 120, 0, 3, '2k', 'R1'); p('C', 160, 40, 0, '10u', 'C1'); p('R', 240, 40, 0, '3k', 'R2'); w(160, 0, 240, 0); w(0, 80, 240, 80); o.m = 'transient'; }
   else if (k === 'rcc'){ p('V', 0, 40, 0, 12, 'Vs'); gnd(0, 80); p('SW', 40, 0, 3, '', 'S1', {closed: false, tog: true}); p('R', 120, 0, 3, '1k', 'R1'); p('C', 160, 40, 0, '100u', 'C1'); w(0, 80, 160, 80); o.m = 'transient'; }
   else if (k === 'rl'){ p('V', 0, 40, 0, 12, 'Vs'); gnd(0, 80); p('SW', 40, 0, 3, '', 'S1', {closed: false, tog: true}); p('R', 120, 0, 3, 4, 'R1'); p('L', 160, 40, 0, 2, 'L1'); w(0, 80, 160, 80); o.m = 'transient'; }
+  else if (k === 'rlc'){ p('V', 0, 40, 0, 12, 'Vs'); gnd(0, 80); p('SW', 40, 0, 3, '', 'S1', {closed: false, tog: true}); p('R', 120, 0, 3, 4, 'R1'); p('L', 200, 0, 3, 1, 'L1'); p('C', 240, 40, 0, '50m', 'C1'); w(0, 80, 240, 80); o.m = 'transient'; }
+  else if (k === 'acrlc'){ p('V', 0, 40, 0, 230, 'Vs'); gnd(0, 80); p('R', 40, 0, 3, 40, 'R1'); p('L', 120, 0, 3, '200m', 'L1'); p('C', 160, 40, 0, '100u', 'C1'); w(0, 80, 160, 80); o.m = 'ac'; }
+  else if (k === 'srct'){ p('V', 0, 40, 0, 12, 'V1'); gnd(0, 80); p('R', 40, 0, 3, 4, 'R1'); p('I', 80, 40, 2, 3, 'I1'); p('R', 160, 40, 0, 6, 'R2'); p('R', 200, 0, 3, 2, 'R3'); p('R', 240, 40, 0, 5, 'RL'); w(80, 0, 160, 0); w(0, 80, 240, 80); o.m = 'sourceTransform'; o.load = 7; }
+  else if (k === 'opsat'){ p('OA', 0, 0, 0, '', 'OA1', {vp: '12', vn: '-12'}); p('R', -160, -40, 3, '1k', 'Rin'); p('R', 0, -120, 3, '10k', 'Rf'); p('V', -200, 40, 0, 2, 'Vs'); gnd(-200, 80); gnd(-80, 40); p('R', 80, 40, 0, '1k', 'RL'); gnd(80, 80);
+    w(-120, -40, -80, -40); w(-80, -40, -40, -120, true); w(40, -120, 80, 0); w(-200, -40, -200, 0, true); o.m = 'nodal'; }
   else if (k === 'opinv'){ p('OA', 0, 0, 0, '', 'OA1'); p('R', -160, -40, 3, '1k', 'Rin'); p('R', 0, -120, 3, '10k', 'Rf'); p('V', -200, 40, 0, 1, 'Vs'); gnd(-200, 80); gnd(-80, 40); p('R', 80, 40, 0, '1k', 'RL'); gnd(80, 80);
     w(-120, -40, -80, -40); w(-80, -40, -40, -120, true); w(40, -120, 80, 0); w(-200, -40, -200, 0, true); o.m = 'nodal'; }
   else if (k === 'opnon'){ p('OA', 0, 0, 0, '', 'OA1'); p('V', -160, 80, 0, 2, 'Vs'); gnd(-160, 120); p('R', -160, -40, 1, '1k', 'Rg'); p('R', 0, -120, 1, '4k', 'Rf'); p('R', 80, 40, 0, '1k', 'RL'); gnd(80, 80); gnd(-200, 0);
@@ -674,7 +753,7 @@ function preset(k){
   else if (k === 'pot'){ p('V', 0, 40, 0, 10, 'Vs'); gnd(0, 80); p('POT', 240, 40, 0, '10k', 'P1', {pos: '30'}); p('VM', 320, 80, 0, '', 'VM1'); gnd(320, 120); w(0, 0, 240, 0); w(0, 80, 240, 80); w(280, 40, 320, 40); o.m = 'nodal'; }
   else if (k === 'meters'){ p('V', 0, 40, 0, 12, 'Vs'); gnd(0, 80); p('AM', 120, 0, 3, '', 'A1'); p('FU', 240, 0, 3, '', 'FU1', {rating: '2'}); p('R', 320, 40, 0, 4, 'R1'); p('VM', 400, 40, 0, '', 'VM1'); w(0, 0, 80, 0); w(160, 0, 200, 0); w(280, 0, 400, 0); w(0, 80, 400, 80); o.m = 'nodal'; }
   if (o.m){ meth = o.m; EC.store && EC.store.set('elec.m', meth); }
-  return {parts: P, wires: W, load: null, target: null};
+  return {parts: P, wires: W, load: o.load || null, target: null};
 }
 $('#elib').addEventListener('click', () => EC.lib && EC.lib.open());
 EC.elec = {arm(t, name, props){ setArm(t, false); lib = {name, props}; hint(); }, show(){ view(); if (!this.fitted){ this.fitted = true; fit(); } setMeth(meth); }, get: () => C, toScreen: (x, y) => { const r = svg.getBoundingClientRect(); return [r.left + (x - cam.x) * cam.z, r.top + (y - cam.y) * cam.z]; }, load: k => { C = preset(k); reId(); sel = null; save(); setMeth(meth); fit(); }};

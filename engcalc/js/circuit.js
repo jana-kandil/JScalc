@@ -113,6 +113,7 @@ v.innerHTML = `<div class="cbar"><div class="ccats" role="tablist" aria-label="P
 </div></div>
 <div class="cwrap"><svg id="csvg" class="full" style="position:relative;width:100%;height:100%"><defs><pattern id="cgrid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" style="fill:none;stroke:var(--grid);stroke-width:1"/></pattern></defs><rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#cgrid)"/><g id="cw"></g><g id="cp"></g><path id="ctmp" class="wire" style="stroke-dasharray:6 5" d=""/></svg>
  <aside class="tt" id="tt"><div class="exprs" id="tseq" hidden></div><div class="exprs" id="texp"></div><div class="scroll" style="flex:1" id="ttab"></div></aside></div>`;
+EC.fx.allParts && EC.fx.allParts(v);
 EC.fx.split(v.querySelector('.cwrap'), $('#csvg'), 'logic', 'Truth Table');
 const svg = $('#csvg'), gw = $('#cw'), gp = $('#cp'), tmp = $('#ctmp');
 let C = EC.store.get('circuit', null) || preset('pgc');
@@ -517,10 +518,10 @@ function preset(k){
     w(A, x1, 0); w(B, x1, 1); w(x1, x2, 0); w(Cc, x2, 1); w(x2, x3, 0); w(D, x3, 1);
     if (k === 'pg'){ const P1 = add('OUT', 640, 170, 'P'); w(x3, P1); }
     else {
-      const ERR = add('IN', 40, 380, 'ERR');
-      const xe = add('XOR', 580, 200); w(x3, xe, 0); w(ERR, xe, 1);
+      // sender: P makes the number of 1s even. Receiver: Pr is the parity bit that arrived; ERROR = A⊕B⊕C⊕D⊕Pr
+      const P1 = add('OUT', 640, 170, 'P'), Pr = add('IN', 40, 660, 'Pr'); w(x3, P1);
       const y1 = add('XOR', 200, 460), y2 = add('XOR', 320, 520), y3 = add('XOR', 440, 580), y4 = add('XOR', 720, 520);
-      w(A, y1, 0); w(B, y1, 1); w(y1, y2, 0); w(Cc, y2, 1); w(y2, y3, 0); w(D, y3, 1); w(y3, y4, 1); w(xe, y4, 0);
+      w(A, y1, 0); w(B, y1, 1); w(y1, y2, 0); w(Cc, y2, 1); w(y2, y3, 0); w(D, y3, 1); w(y3, y4, 1); w(Pr, y4, 0);
       const er = add('OUT', 880, 530, 'ERROR'), nt = add('NOT', 860, 620), ok = add('OUT', 1000, 620, 'OK');
       w(y4, er); w(y4, nt); w(nt, ok);
     }

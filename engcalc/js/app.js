@@ -12,6 +12,7 @@ document.querySelectorAll('button svg, .pal svg').forEach(s => s.setAttribute('a
 { const sk = document.querySelector('.skip'); if (sk) sk.addEventListener('click', e => { e.preventDefault(); document.getElementById('main').focus(); }); }
 // two groups on the side: "Calculator" (the engineering apps) and "Study life"; each opens as a mind map
 const STUDY = new Set(['study', 'home', 'tasks', 'courses', 'calendar', 'focus', 'stats', 'room', 'projects', 'me']);
+const SHORT = {elec: 'Circuits', circuit: 'Logic', calc: 'Calculator'};
 EC.go = app => {
   if (!TITLES[app]) app = 'calc';
   const cat = STUDY.has(app) ? 'study' : 'hub';
@@ -22,7 +23,7 @@ EC.go = app => {
   $$('#dock .branches').forEach(g => g.classList.toggle('open', g.dataset.cat === cat));
   document.body.classList.toggle('study', cat === 'study');
   $$('.view').forEach(s => s.classList.toggle('act', s.id === 'v-' + app));
-  $('#title').textContent = TITLES[app]; $('#title').title = TITLES[app];
+  $('#title').textContent = TITLES[app]; $('#title').title = TITLES[app]; $('#title').dataset.short = SHORT[app] || (b0 => b0 ? b0.textContent.trim() : TITLES[app])(document.querySelector(`#dock .branches [data-app="${app}"]`)) || TITLES[app];
   EC.kb.hide();
   const tst = document.getElementById('toast'); if (tst) tst.classList.remove('show');
   if (location.hash !== '#' + app) history.replaceState(null, '', '#' + app);

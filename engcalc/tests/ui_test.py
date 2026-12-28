@@ -188,6 +188,16 @@ def desktop(browser, base):
     check('elec: BJT example solved', 'NODE VOLTAGES' in eout.upper() and '700 mV' in eout, eout[:120])
     parts = pg.locator('#ep > *').count()
     check('elec: parts drawn', parts > 0)
+    # review notes: AC, RLC, source transformation, equation checker, netlist, copy as text
+    for k, want in (('acrlc', '∠'), ('rlc', 'UNDERDAMPED'), ('srct', 'EQUIVALENT SEEN BY THE LOAD'), ('opsat', 'saturates')):
+        pg.select_option('#epre', k); pg.wait_for_timeout(250); check(f'elec: example {k}', want.lower() in pg.inner_text('#eout').lower(), pg.inner_text('#eout')[:160])
+    pg.select_option('#epre', 'mesh'); pg.wait_for_timeout(250); pg.click('#echk summary'); pg.fill('#echkt', '9*i1 - 3*i2 = 42\n7*i2 + 3*i1 = 10'); r = pg.inner_text('#echkr')
+    check('elec: my equations are marked', '✓ 1' in r and '✗ 2' in r and 'wrong sign' in r, r); pg.fill('#echkt', '')
+    pg.fill('#emn', 'ia, ib'); pg.wait_for_timeout(200); check('elec: mesh currents take my names', 'ia' in pg.text_content('#eann') and 'ib' in pg.inner_text('#eout')); pg.fill('#emn', '')
+    t = pg.evaluate("EC.share.plain([document.querySelector('#eout')])"); check('elec: copy as text', 'Step 2' in t and '</' not in t and len(t) > 300, t[:120])
+    pg.click('#enet'); pg.fill('.netin textarea', 'V1 1 0 9\nR1 1 0 oops'); pg.click('.netin [data-ok]'); check('elec: netlist error names the line', 'Line 2' in pg.inner_text('.netin .err'))
+    pg.fill('.netin textarea', 'V1 1 0 9\nR1 1 2 1k\nR2 2 0 2k'); pg.click('.netin [data-ok]'); pg.wait_for_timeout(250); check('elec: netlist drawn and solved', pg.locator('.netin').count() == 0 and '6 V' in pg.inner_text('#eout'))
+    pg.select_option('#epre', 'bjt'); pg.wait_for_timeout(200)
     for tab in pg.locator('#etabs button').all():
         tab.click()
         pg.wait_for_timeout(150)
@@ -1144,8 +1154,8 @@ def main():
         PHONE.update(p.devices['iPhone 13'])
         parts = {'desktop': lambda: desktop(b, base), 'db': lambda: database(b, base), 'study': lambda: (study(b, base), timetable(b, base)),
                  'phones': lambda: [phone(b, base, {'name': dev, 'ctx': dict(p.devices[dev])}) for dev in ('iPhone 13', 'Pixel 7', 'iPhone SE', 'iPhone 13 landscape')]}
-        for part in sys.argv[1:] or parts:
-            parts[part]()
+        for part in sys.argv[1:] or parts:   # a phone name runs that phone only, e.g.  ui_test.py 'Pixel 7'
+            parts[part]() if part in parts else phone(b, base, {'name': part, 'ctx': dict(p.devices[part])})
         b.close()
     if httpd:
         httpd.shutdown()
