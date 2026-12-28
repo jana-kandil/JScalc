@@ -35,12 +35,14 @@ function plain(e){
   if (/argument in function (add|subtract|compare|larger|smaller|equal)\w* .*(Unit.*number|number.*Unit)/i.test(m)) return 'One part has a unit and the other is a plain number. Give both a unit, for example 5 m + 2 m.';
   if (/Unit in function \w+ is no angle/.test(m)) return 'Trigonometric functions need an angle or a plain number, not a length or another unit.';
   if (/^Unexpected end of expression/.test(m)) return 'The expression is not finished. A number or a closing bracket is missing at the end.';
+  if ((k = /^Too few arguments in function (\w+)/.exec(m))) return `${k[1]}() needs a value inside the brackets, for example ${k[1]}(4).`;
+  if ((k = /^Too many arguments in function (\w+)/.exec(m))) return `${k[1]}() has more values than it takes. Check what goes inside the brackets.`;
   if (/^Value expected/.test(m)) return 'Two operators follow each other, or a number is missing between them.';
   if (/^Parenthesis \) expected/.test(m)) return 'A closing bracket ) is missing.';
   if ((k = /^Undefined (symbol|function) (\w+)/.exec(m))) return `“${k[2]}” is not defined. ${k[1] === 'function' ? `Define it first, for example ${k[2]}(x) = x^2.` : `Give it a value first (${k[2]} = 5), or check the spelling of the unit.`}`;
   if ((k = /^Dimension mismatch.*columns \((\d+)\).*\((\d+)\)/.exec(m))) return `These matrices cannot be multiplied: the first has ${k[1]} columns and the second has ${k[2]} rows. The two must be equal.`;
   if (/determinant is zero/.test(m)) return 'This matrix has no inverse, because its determinant is zero.';
-  return m.replace(/\(char \d+\)/, ''); }
+  return m.replace(/\(expected:[^)]*\)/, '').replace(/\(char \d+\)/, '').trim(); }
 // ---------- variables the person defined, and the functions this calculator adds ----------
 const FN = [['par(a, b)', 'two resistors in parallel'], ['db(x)', 'ratio in decibels, 20·log₁₀ x'], ['deriv(f, x)', 'derivative'], ['integ(f, x, a, b)', 'definite integral'], ['solve(f = 0, x)', 'roots of an equation'], ['lim(f, x, a)', 'limit']];
 function vars(){ const L = [...EC.scope].filter(([k]) => /^\w+$/.test(k)); $('#cvn').textContent = L.length ? `(${L.length})` : '';
@@ -62,6 +64,8 @@ function run(){
     const r = EC.evaluate(q);
     if (r !== undefined && typeof r !== 'function') EC.scope.set('ans', r);
     item = {q, a: fmt.any(r), x: extras(r)};
+    // ∞ and NaN are not answers: say what produced them
+    if (typeof r === 'number' && !isFinite(r)) item.err = Number.isNaN(r) ? 'Not a number: 0/0, or ∞ − ∞, has no value. Check for a division by zero.' : 'Division by zero: the answer grows without limit (∞).';
     // an exact answer (a fraction, or √ and π) is the answer; the decimal goes under it
     if (typeof r === 'number' && isFinite(r)){
       const ex = fmt.sym(r) || fmt.frac(r);
