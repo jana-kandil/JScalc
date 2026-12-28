@@ -22,8 +22,8 @@ const probe = document.createElement('i'); probe.style.display = 'none'; documen
 const css = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };
 const col = i => css(COLORS[i % COLORS.length]);
 const clean = s => s.replace(/^\s*(y|z|f\s*\(\s*x\s*(,\s*y\s*)?\))\s*=/, '');
-let fns = [];
-function compile(){ fns = F.map(f => { try{ if (!f.src.trim()) return null; const g = N.fn(clean(f.src), 'x', EC.M()); return g; }catch(e){ return 'err'; } }); }
+let fns = [], errs = [];
+function compile(){ fns = []; errs = []; F.forEach((f, i) => { try{ if (!f.src.trim()){ fns[i] = null; return; } fns[i] = N.fn(clean(f.src), 'x', EC.M()); }catch(e){ errs[i] = e.message; fns[i] = 'err'; } }); }
 
 function list(){
   $('#flist').innerHTML = F.map((f, i) => `<div class="fr"><button class="sw ${f.on ? '' : 'off'}" style="color:${col(i)}" data-t="${i}" aria-label="Show y${i + 1}"></button><input class="inp" data-mk data-i="${i}" value="${esc(f.src)}" placeholder="y${i + 1} = …" autocomplete="off" spellcheck="false" aria-label="y${i + 1}"><button class="del" data-d="${i}" aria-label="Delete">×</button></div>`).join('');
@@ -119,6 +119,8 @@ function plot(g, c, k, gap){
 }
 function analyse(){
   marks = []; const a = iX(0), b = iX(W), out = [];
+  // a function that cannot be read says so here, in red, instead of quietly leaving older results on screen
+  F.forEach((f, i) => { if (f.src.trim() && fns[i] === 'err') out.push(`<div class="err"><b>y${i + 1} = ${esc(f.src)}</b> cannot be read: ${esc(errs[i] || 'check the expression')}</div>`); });
   const act = F.map((f, i) => ({f, g: fns[i], i})).filter(o => o.f.on && o.g && o.g !== 'err');
   for (const {g, i} of act){
     const c = col(i), r = N.roots(g, a, b, 3000), ex = N.extrema(g, a, b, 1500);
@@ -181,7 +183,7 @@ function doTrace(px, py){
   draw();
 }
 // ----- controls -----
-$('#flist').addEventListener('input', e => { const i = e.target.dataset.i; if (i == null) return; F[+i].src = e.target.value; compile(); markErr(); marks = []; draw(); save(); if (on3) build3(); else hint3(); });
+$('#flist').addEventListener('input', e => { const i = e.target.dataset.i; if (i == null) return; F[+i].src = e.target.value; compile(); markErr(); marks = []; $('#gout').innerHTML = ''; draw(); save(); if (on3) build3(); else hint3(); });
 $('#flist').addEventListener('click', e => {
   const t = e.target.closest('[data-t]'), d = e.target.closest('[data-d]');
   if (t){ F[+t.dataset.t].on = !F[+t.dataset.t].on; t.classList.toggle('off'); marks = []; draw(); save(); if (on3) build3(); }
