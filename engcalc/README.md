@@ -204,7 +204,19 @@ The MSE241 machine-element topics, each with the lecture's worked examples as pr
 - **Bolted joints:** tightening torque, stiffness, pre-load and maximum bolt load, pressure-vessel covers, brackets tilting about an edge, Soderberg fatigue check.
 - **Welded joints:** transverse and parallel fillet welds (static and fatigue), plate joints, circular welds in torsion/bending, long welds in torsion, butt welds, eccentric weld groups.
 
-Code: `js/mechcalc.js` (engine, no DOM, runs in Node) and `js/mech.js` (screen).
+- **Stress & safety:** combined axial, bending and torsion on a round section, Mohr's circle, von Mises and Tresca factors of safety, stress concentration, choosing a material.
+- **Couplings, keys and standards:** parallel keys, sleeve and flange couplings, ISO metric threads, preferred fits, GD&T position.
+- **Also:** tolerance stack-up (worst case and statistical), Rz and Rq, spring buckling, surge and fatigue, screw and bolt body stress, joint separation, Goodman / Gerber / Soderberg / ASME lines. Fasteners and weld lines can be placed by tapping or dragging on the drawing.
+
+Code: `js/mechcalc.js` and `js/calc-machine.js` (engines, no DOM, run in Node) and `js/mech.js` (screen).
+
+## Materials, Electrical and Mechatronics calculators
+
+Three screens built from the same worksheet (`js/sheet.js`): pick a problem, load an example, change any number, and read the worked steps, the plot and the results. **Copy as text** and **Print / PDF** are above every solution. Electrical fields accept prefixes such as `4.7k`, `20m` and `10u`.
+
+- **Materials** (`js/calc-materials.js`): stress and strain, elastic constants, true stress, ductility; tension test from raw readings (E, 0.2 % yield, UTS, resilience, toughness), compression, bending, shear, impact, DBTT; hardness and scale conversion; S–N, creep; unit cells, planar density, Bragg, grain size, Hall–Petch, cold work; lever rule, eutectic amounts, phase rule, cooling curves; property lookup, error and uncertainty, ultrasonic depth.
+- **Electrical** (`js/calc-electric.js`): Ohm's law from any two values, dividers, Δ–Y, source transformation; phasors, impedance, resonance, AC power and power-factor correction; C and L combinations, magnetic circuits, mutual inductance, transformers.
+- **Mechatronics** (`js/calc-mecha.js`): sensor scaling and linearity, Wheatstone and strain-gauge bridges, op-amp circuits, RC filters, RMS and dB; ADC codes and aliasing; first- and second-order response, mass–spring–damper, block diagrams with poles and step response; DC motor, gears, stepper, PWM, servo, differential drive, H-bridge, relay driver; timers, baud rate, Arduino pins.
 
 ## Mobile Robots ("Robots" screen)
 
@@ -311,6 +323,7 @@ Code: `js/ino-cc.js` (compiler), `js/ino-rt.js` (Uno runtime, libraries, 5×7 fo
 ## Tests
 
 ```
+node tests/calcs.test.js  # materials, electrical, mechatronics and machine calculators
 node tests/mech.test.js   # machine design vs. the lecture answers (163 checks)
 node tests/robo.test.js   # mobile-robot kinematics vs. hand formulas: drives, odometry, Ackermann, car model (non-holonomic constraint), δm/δs/δM of 12 robots (85 checks)
 node tests/plc.test.js    # PLC: book figures and problems as truth tables, every instruction, scan order, traffic light, P offset, PI/PID, 4–20 mA, Fig 14-16 (48 checks)

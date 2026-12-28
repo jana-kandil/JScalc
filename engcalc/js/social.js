@@ -208,7 +208,7 @@ vProj.addEventListener('drop', e => { const d = e.target.closest('#fdrop'); if (
 /* =================================================== MIND MAPS =================================================== */
 // "Calculator" and "Study life" open as a mind map: the group in the middle, a branch to every app
 const MAPS = {
-  hub: {title: 'Calculator', sub: 'Engineering tools', items: [['calc', 'Calculator', 'Scientific calculator with steps'], ['graph', 'Graphs', 'Plot functions in 2D and 3D'], ['solve', 'Solver', 'Equations, systems, matrices'], ['lab', 'Lab', 'MATLAB-style scripts and plots'], ['sim', 'Arduino', 'Code + 3D circuit simulator'], ['elec', 'Circuits', 'Solve electric circuits'], ['circuit', 'Logic', 'Logic gates and truth tables'], ['mech', 'Machine design', 'Shafts, gears, bearings…'], ['robo', 'Mobile robots', 'Wheel kinematics, ICR, odometry'], ['plc', 'PLC', 'Ladder logic, timers, PID'], ['db', 'Database', 'ERD, schema and SQL, converted both ways'], ['tools', 'Engineering tools', 'Units, constants, converters'], ['dev', 'Developer tools', 'Bases, bits, encoders'], ['notes', 'Notes', 'Handwriting with recognition']]},
+  hub: {title: 'Calculator', sub: 'Engineering tools', items: [['calc', 'Calculator', 'Scientific calculator with steps'], ['graph', 'Graphs', 'Plot functions in 2D and 3D'], ['solve', 'Solver', 'Equations, systems, matrices'], ['lab', 'Lab', 'MATLAB-style scripts and plots'], ['sim', 'Arduino', 'Code + 3D circuit simulator'], ['elec', 'Circuits', 'Solve electric circuits'], ['circuit', 'Logic', 'Logic gates and truth tables'], ['mech', 'Machine design', 'Shafts, gears, bearings…'], ['materials', 'Materials', 'Tests, hardness, fatigue, crystals, phases'], ['ecalc', 'Electrical', 'Ohm, phasors, resonance, power, L and C'], ['mecha', 'Mechatronics', 'Sensors, ADC, response, motors, timers'], ['robo', 'Mobile robots', 'Wheel kinematics, ICR, odometry'], ['plc', 'PLC', 'Ladder logic, timers, PID'], ['db', 'Database', 'ERD, schema and SQL, converted both ways'], ['tools', 'Engineering tools', 'Units, constants, converters'], ['dev', 'Developer tools', 'Bases, bits, encoders'], ['notes', 'Notes', 'Handwriting with recognition']]},
   study: {title: 'Study life', sub: 'Your study system', items: [['home', 'Today', 'Quests, level and what to study'], ['tasks', 'Tasks', 'To-do list with XP'], ['courses', 'Courses', 'Timetable, syllabus, exams'], ['calendar', 'Calendar', 'Classes, rooms, exams, deadlines'], ['focus', 'Focus', 'Pomodoro timer and study log'], ['stats', 'Stats', 'Charts and grades'], ['room', 'Study room', 'Study at one table with friends'], ['projects', 'Projects', 'Team chat, files, saved items'], ['me', 'Me', 'Character, university, settings']]}
 };
 const mapRO = {};
@@ -227,7 +227,13 @@ function layout(mm, still){
   const W = mm.clientWidth, nodes = [...mm.querySelectorAll('.mm-n')], c = mm.querySelector('.mm-c'), svg = mm.querySelector('.mm-lines'), n = nodes.length;
   const wide = W >= 700;
   let H, cx, cy, pos;
-  if (wide){
+  if (wide && n > 13 && W >= 1000){ // many tools: two columns on each side, the rest in a last row under the centre
+    const rows = Math.floor(n / 4), k = n % 4, gap = 124, X4 = [.1, .29, .71, .9], last = [[], [.5], [.36, .64], [.25, .5, .75]][k];
+    H = rows * gap + (k ? gap : 0) + 30; cx = W / 2; cy = 15 + rows * gap / 2;
+    pos = nodes.map((_, i) => i < rows * 4 ? [W * X4[i % 4], 15 + gap / 2 + Math.floor(i / 4) * gap + (i % 4 === 1 || i % 4 === 2 ? 14 : -6)] : [W * last[i - rows * 4], 15 + rows * gap + gap / 2]);
+  } else if (wide && n > 13){
+    cx = W / 2; cy = 56; const rows = Math.ceil(n / 4); pos = nodes.map((_, i) => [W * [.13, .36, .64, .87][i % 4], 190 + Math.floor(i / 4) * 112]); H = 190 + (rows - 1) * 112 + 70;
+  } else if (wide){
     const more = Math.max(0, n - 11) * 40; H = Math.max(520, Math.min(720, W * 0.62) + more); cx = W / 2; cy = H / 2;
     const rx = W / 2 - 100, ry = H / 2 - 56;
     pos = nodes.map((_, i) => { const t = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + rx * Math.cos(t), cy + ry * Math.sin(t)]; });
@@ -241,7 +247,7 @@ function layout(mm, still){
   nodes.forEach((b, i) => { b.style.left = pos[i][0] + 'px'; b.style.top = pos[i][1] + 'px'; });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
   svg.innerHTML = pos.map(([x, y], i) => {
-    const d = wide ? `M${cx} ${cy} Q${(cx + x) / 2 + (y - cy) * 0.18} ${(cy + y) / 2 - (x - cx) * 0.18} ${x} ${y}` : `M${cx} ${cy + 40} C${cx} ${y} ${cx} ${y} ${x} ${y}`;
+    const d = wide && cy > 60 ? `M${cx} ${cy} Q${(cx + x) / 2 + (y - cy) * 0.18} ${(cy + y) / 2 - (x - cx) * 0.18} ${x} ${y}` : `M${cx} ${cy + 40} C${cx} ${y} ${cx} ${y} ${x} ${y}`;
     return `<path d="${d}" pathLength="1" style="--i:${i}"/>`;
   }).join('');
   mm.classList.toggle('still', !!still);

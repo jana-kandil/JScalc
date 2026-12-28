@@ -2,11 +2,9 @@
    from EC.mechcalc. Every lecture example is a preset you can load and then change. */
 (function(){
 'use strict';
-const {$, $$} = EC;
 const M = EC.mechcalc, f = M.f;
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
-// field: [key, label, unit, type] — type: n (number, default), l (list "a, b, c"), p (rows "a,b; c,d"), t (text), s:opt1|opt2 (select), c (checkbox)
+// the fields and results of each problem follow js/sheet.js
 const P = {
  screw: {name: 'Power Screw', items: [
   {id: 'screw', name: 'Screw jack / lead screw', fn: 'screw',
@@ -17,7 +15,7 @@ const P = {
      ['SA Q5/6: 500 kg, p 10, D 50, μ 0.15, R 400', {W: 4905, p: 10, D: 50, mu: 0.15, R: 400}], ['SA Q7/8: 200 kg, p 8, D 30, μ 0.2', {W: 1962, p: 8, D: 30, mu: 0.2}]]},
   {id: 'incline', name: 'Block on an inclined plane', fn: 'incline',
    fields: [['W', 'Weight W', 'N'], ['theta', 'Plane angle θ', '°'], ['mu', 'Friction μ', '']],
-   sum: [['phi', 'Friction angle φ', '°'], ['up', 'Force to push up (parallel)', 'N'], ['down', 'Force to push down', 'N'], ['selfLock', 'Stays at rest by itself', '']],
+   sum: [['phi', 'Friction angle φ', '°'], ['up', 'Force to push up (horizontal)', 'N'], ['down', 'Force to push down (horizontal)', 'N'], ['selfLock', 'Stays at rest by itself', '']],
    ex: [['80 N, 12°, μ 0.4', {W: 80, theta: 12, mu: 0.4}], ['SA Q1: 60 N, 20°, μ 0.2', {W: 60, theta: 20, mu: 0.2}], ['SA Q3: 600 N, 12°, μ 0.41', {W: 600, theta: 12, mu: 0.41}]]},
   {id: 'slip', name: 'μ from the slipping angle', fn: 'slipAngle', fields: [['theta', 'Angle at which the block slides', '°']], sum: [['mu', 'μ', '']], ex: [['Slides at 13°', {theta: 13}]]}]},
  fits: {name: 'Fits & Tolerances', items: [
@@ -50,7 +48,7 @@ const P = {
  rivet: {name: 'Rivets', items: [
   {id: 'rjoint', name: 'Strength & efficiency of a joint', fn: 'rivetJoint',
    fields: [['t', 'Plate thickness t', 'mm'], ['d', 'Rivet (hole) diameter d', 'mm'], ['p', 'Pitch p', 'mm'], ['n', 'Rivets per pitch length', ''], ['shear', 'Shear', '', 's:single|double|double175'], ['st', 'σt', 'MPa'], ['tau', 'τ', 'MPa'], ['sc', 'σc', 'MPa'], ['fos', 'Factor of safety (if σ are ultimate)', '']],
-   sum: [['Pt', 'Tearing Pt', 'N'], ['Ps', 'Shearing Ps', 'N'], ['Pc', 'Crushing Pc', 'N'], ['S', 'Strength of joint', 'N'], ['eta', 'Efficiency η', '%', 100], ['mode', 'Fails by', '']],
+   sum: [['work', 'Safe working load', 'N'], ['Pt', 'Tearing Pt', 'N'], ['Ps', 'Shearing Ps', 'N'], ['Pc', 'Crushing Pc', 'N'], ['S', 'Strength of joint', 'N'], ['eta', 'Efficiency η', '%', 100], ['mode', 'Fails by', '']],
    ex: [['Ex 9.1: t 15, d 25, p 75, double riveted, FOS 4', {t: 15, d: 25, p: 75, n: 2, st: 400, tau: 320, sc: 640, fos: 4}], ['Ex 9.2: t 6, d 20, p 50, single', {t: 6, d: 20, p: 50, n: 1, st: 120, tau: 90, sc: 180}], ['Ex 9.2b: double riveted, p 65', {t: 6, d: 20, p: 65, n: 2, st: 120, tau: 90, sc: 180}]]},
   {id: 'rstruct', name: 'Structural joint design (Unwin)', fn: 'rivetStructural',
    fields: [['b', 'Plate width b', 'mm'], ['t', 'Thickness t', 'mm'], ['st', 'σt', 'MPa'], ['tau', 'τ', 'MPa'], ['sc', 'σc', 'MPa'], ['rows', 'Rivets per row, from the outside', '', 'l'], ['strap', 'Butt straps', '', 's:double|single']],
@@ -88,7 +86,7 @@ const P = {
    sum: [['P', 'Plate load', 'N'], ['l1', 'Transverse length', 'mm'], ['P1', 'Carried by transverse', 'N'], ['l2', 'Each parallel', 'mm'], ['l2Tot', 'Each parallel + allowance', 'mm']],
    ex: [['Ex 10.5: 75 × 12.5, static', {b: 75, t: 12.5, st: 70, tau: 56}], ['Ex 10.6: fatigue', {b: 75, t: 12.5, st: 70, tau: 56, kt: 1.5, kp: 2.7}], ['120 × 15, fatigue', {b: 120, t: 15, st: 70, tau: 56, kt: 1.5, kp: 2.7}]]},
   {id: 'fcirc', name: 'Circular weld: torsion / bending', fn: 'circularWeld', fields: [['d', 'Rod diameter d', 'mm'], ['s', 'Weld size s', 'mm'], ['T', 'Torque T (or leave empty)', 'N·mm'], ['Mb', 'Bending moment M (or empty)', 'N·mm'], ['tau', 'Allowable τ (find T)', 'MPa'], ['sb', 'Allowable σb (find M)', 'MPa']],
-   sum: [['tau', 'τ', 'MPa'], ['sb', 'σb', 'MPa'], ['T', 'T max', 'N·mm'], ['M', 'M max', 'N·mm']], ex: [['Ex 10.2: d 50, s 10, τ 80', {d: 50, s: 10, tau: 80}]]},
+   sum: [['res', 'Resultant', 'MPa'], ['tmx', 'Max shear', 'MPa'], ['s1', 'Max normal', 'MPa'], ['tau', 'τ', 'MPa'], ['sb', 'σb', 'MPa'], ['T', 'T max', 'N·mm'], ['M', 'M max', 'N·mm']], ex: [['Ex 10.2: d 50, s 10, τ 80', {d: 50, s: 10, tau: 80}]]},
   {id: 'flong', name: 'Two long welds in torsion', fn: 'longWeldTorsion', fields: [['l', 'Weld length l', 'mm'], ['s', 'Weld size s', 'mm'], ['T', 'Torque T (or empty)', 'N·mm'], ['tau', 'Allowable τ (find T)', 'MPa']],
    sum: [['tau', 'τ', 'MPa'], ['T', 'T max', 'N·mm']], ex: [['Ex 10.3: l 1000, s 15, τ 80', {l: 1000, s: 15, tau: 80}]]},
   {id: 'butt', name: 'Butt weld in tension', fn: 'buttWeld', fields: [['t', 'Throat t (t₁ for double-V)', 'mm'], ['t2', 't₂ (double-V, optional)', 'mm'], ['l', 'Length l', 'mm'], ['st', 'σt', 'MPa']], sum: [['P', 'Load', 'N']], ex: [['t 10, l 100, σt 100', {t: 10, l: 100, st: 100}]]},
@@ -99,60 +97,6 @@ const P = {
    ex: [['Self-study 1: two 100 mm welds 125 apart, 16 kN at 350', {lines: [[0, 62.5, 100, 62.5], [0, -62.5, 100, -62.5]], P: 16000, lx: 350, ly: 0, s: 10}]]}]}
 };
 
-const TOP = Object.keys(P);
-let cur = EC.store.get('mech', {top: 'screw', item: {}, vals: {}});
-const root = $('#v-mech');
-root.innerHTML = `<div class="tabs" id="mtabs" role="tablist">${TOP.map(k => `<button role="tab" data-t="${k}">${P[k].name}</button>`).join('')}</div>
-<div class="mwrap"><div class="mside scroll"><div class="mitems" id="mitems"></div><div id="mform" class="mform"></div></div>
-<div class="mout scroll paper"><div id="msum" class="msum"></div><div id="mdraw"></div><div class="eout" id="mres"></div></div></div>`;
-const item = () => { const t = P[cur.top] || P.screw; return t.items.find(i => i.id === cur.item[cur.top]) || t.items[0]; };
-
-function parse(type, s){
-  s = String(s ?? '').trim();
-  if (type === 't' || (type && type.startsWith('s:'))) return s;
-  if (s === '') return undefined;
-  const num = x => { let v; try { v = Number(window.math ? math.evaluate(x.replace(/−/g, '-').replace(/×/g, '*')) : x); } catch (e) { v = NaN; } if (!isFinite(v)) throw new Error(`“${x}” is not a number`); return v; };
-  if (type === 'l') return s.split(/[,\s]+/).filter(Boolean).map(num);
-  if (type === 'p') return s.split(/[;\n]+/).map(r => r.trim()).filter(Boolean).map(r => r.split(/[,\s]+/).filter(Boolean).map(num));
-  return num(s);
-}
-const show = (type, v) => v == null ? '' : type === 'l' ? v.join(', ') : type === 'p' ? v.map(r => r.join(', ')).join('; ') : String(v);
-
-function renderForm(){
-  $$('#mtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === cur.top));
-  const it = item(), t = P[cur.top];
-  $('#mitems').innerHTML = t.items.map(i => `<button class="btn sm" aria-pressed="${i.id === it.id}" data-i="${i.id}">${i.name}</button>`).join('');
-  const vals = cur.vals[it.id] || it.ex[0][1];
-  $('#mform').innerHTML = `<label class="field wide">Lecture example<select class="inp" id="mex"><option value="">— load an example —</option>${it.ex.map((e, k) => `<option value="${k}">${esc(e[0])}</option>`).join('')}</select></label>` +
-    it.fields.map(([k, l, u, ty]) => {
-      if (ty === 'c') return `<label class="mchk wide"><input type="checkbox" data-k="${k}" ${vals[k] ? 'checked' : ''}> ${l}</label>`;
-      if (ty && ty.startsWith('s:')) return `<label class="field">${l}<select class="inp" data-k="${k}">${ty.slice(2).split('|').map(o => `<option ${String(vals[k] ?? '') === o ? 'selected' : ''} value="${o}">${o || '—'}</option>`).join('')}</select></label>`;
-      const big = ty === 'p' || ty === 'l';
-      return `<label class="field${big || ty === 't' ? ' wide' : ''}"><span>${l}${u ? ` <span class="u">[${u}]</span>` : ''}</span>${big ? `<textarea class="inp" rows="2" data-k="${k}" data-ty="${ty}">${esc(show(ty, vals[k]))}</textarea>` : `<input class="inp" inputmode="${ty === 't' ? 'text' : 'decimal'}" data-k="${k}" data-ty="${ty || 'n'}" value="${esc(show(ty, vals[k]))}" autocomplete="off">`}</label>`;
-    }).join('') + `<p class="hint wide">Units: N, mm, MPa (N/mm²), N·mm. Fields accept expressions such as <span class="mono">500*9.81</span>. Answers update as you type.</p>`;
-  solve();
-}
-function read(){
-  const it = item(), v = {};
-  $$('#mform [data-k]').forEach(el => { const k = el.dataset.k, f0 = it.fields.find(q => q[0] === k), ty = f0[3];
-    if (ty === 'c') v[k] = el.checked; else { const x = parse(ty, el.value); if (x !== undefined && x !== '') v[k] = x; } });
-  return v;
-}
-const fmtV = (x, scale, sig, abs) => typeof x === 'boolean' ? (x ? 'yes' : 'no') : typeof x === 'number' ? f((abs ? Math.abs(x) : x) * (scale || 1), sig || 4) : esc(x);
-function solve(){
-  const it = item(); let v, r;
-  try {
-    v = read(); cur.vals[it.id] = v; EC.store.set('mech', cur);
-    const args = it.build ? it.build(v) : v;
-    r = it.run ? it.run(v) : M[it.fn](args);
-    const bad = Object.entries(r.ans).find(([k, x]) => typeof x === 'number' && Number.isNaN(x) && it.sum.some(s => s[0] === k));
-    $('#msum').innerHTML = `<div class="ans">${it.sum.filter(([k]) => r.ans[k] != null && !(typeof r.ans[k] === 'number' && Number.isNaN(r.ans[k]))).map(([k, l, u, sc, sig, abs]) => `<div><span>${l}</span><b>${fmtV(r.ans[k], sc === 100 ? 100 : 1, sig, abs)}</b>${u ? ` <i>${u}</i>` : ''}</div>`).join('')}</div>` + (bad ? `<p class="hint">Some results need more inputs.</p>` : '');
-    $('#mres').innerHTML = r.steps.map(([t, ls]) => `<div class="st"><h4>${t}</h4>${ls.filter(Boolean).map(l => `<div class="eq">${l}</div>`).join('')}</div>`).join('');
-    $('#mdraw').innerHTML = it.draw ? draw(it.draw, args, r.ans) : '';
-  } catch (e) {
-    $('#msum').innerHTML = `<p class="err">${esc(e.message || e)}</p>`; $('#mres').innerHTML = ''; $('#mdraw').innerHTML = '';
-  }
-}
 // ---------- small diagrams ----------
 function draw(kind, a, ans){
   if (kind === 'fit'){
@@ -173,17 +117,34 @@ function draw(kind, a, ans){
   g += `<path d="M${X(ans.gx) - 6} ${Y(ans.gy)}h12M${X(ans.gx)} ${Y(ans.gy) - 6}v12" stroke="var(--g3)" stroke-width="2"/><text x="${X(ans.gx) + 6}" y="${Y(ans.gy) + 15}" fill="var(--g3)">G</text>`;
   if (lp) { const ex = X(lp[0]), ey = Y(lp[1]), bx = ex - Math.cos(ang) * 40, by = ey + Math.sin(ang) * 40;
     g += `<line x1="${bx}" y1="${by}" x2="${ex}" y2="${ey}" stroke="var(--g2)" stroke-width="2.4" marker-end="url(#mar)"/><text x="${ex + 6}" y="${ey - 6}" fill="var(--g2)">P</text>`; }
-  return `<svg class="mfig" viewBox="0 0 ${W} ${H}"><defs><marker id="mar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--g2)"/></marker></defs>${g}</svg>`;
+  return `<svg class="mfig" data-t="${[x0, y0, s, X(x0), Y(y0)]}" viewBox="0 0 ${W} ${H}"><defs><marker id="mar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--g2)"/></marker></defs>${g}</svg>`;
 }
 
-$('#mtabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; cur.top = b.dataset.t; renderForm(); });
-$('#mitems').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; cur.item[cur.top] = b.dataset.i; renderForm(); });
-let tm;
-$('#mform').addEventListener('input', e => { if (e.target.id === 'mex') return; clearTimeout(tm); tm = setTimeout(solve, 120); });
-$('#mform').addEventListener('change', e => {
-  if (e.target.id === 'mex'){ const it = item(), k = e.target.value; if (k === '') return; const old = read(); cur.vals[it.id] = Object.assign({}, it.ex[k][1]); renderForm(); EC.toast('Example loaded', 'Undo', () => { if (item() !== it) return; cur.vals[it.id] = old; renderForm(); }); return; }
-  solve();
-});
-EC.mech = {show: () => {}, P, solveWith: (top, id, vals) => { cur.top = top; cur.item[top] = id; cur.vals[id] = vals; renderForm(); return $('#msum').textContent; }};
-renderForm();
+
+// ---------- the tabs of js/calc-machine.js join the ones above ----------
+Object.entries(EC.machine.EXTRA).forEach(([k, a]) => { P[k].items.push(...a); }); Object.assign(P, EC.machine.NEW);
+
+/* Fasteners and weld lines can be placed on the drawing: switch "Edit on the drawing" on, then tap to add or remove a bolt,
+   or drag to add a weld line (tap a line to remove it). Positions snap to a round step. */
+let edit = false;
+function placing(api, host){
+  const kind = () => api.item().draw, on = () => edit && (kind() === 'group' || kind() === 'weld'), bar = document.createElement('div'); bar.className = 'mplace'; host.before(bar);
+  const paint = () => { const k = kind(); bar.hidden = k !== 'group' && k !== 'weld'; bar.innerHTML = `<button class="btn sm" data-pl="on" aria-pressed="${edit}">Edit on the drawing</button>${edit ? `<span class="hint">${k === 'group' ? 'Tap an empty place to add a fastener, tap a fastener to remove it.' : 'Drag to draw a weld line, tap a line to remove it.'}</span>` : ''}`; host.classList.toggle('placing', on()); };
+  bar.addEventListener('click', e => { if (e.target.closest('[data-pl]')){ edit = !edit; paint(); } });
+  new MutationObserver(paint).observe(host, {childList: true}); setTimeout(paint);
+  const at = e => { const s = host.querySelector('svg'); if (!s || !s.dataset.t) return null; const [x0, y0, k, X0, Y0] = s.dataset.t.split(',').map(Number), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()), g = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find(q => q * k >= 5) || 1000, r = z => Math.round(z / g) * g; const x = x0 + (p.x - X0) / k, y = y0 - (p.y - Y0) / k; return {x: r(x), y: r(y), rx: x, ry: y, k}; };
+  const rows = () => { try { return api.read()[kind() === 'group' ? 'pts' : 'lines'] || []; } catch (e){ return []; } };
+  const set = L => { const old = rows(), key = kind() === 'group' ? 'pts' : 'lines'; api.put(key, L); EC.toast(L.length < old.length ? 'Removed' : 'Added', 'Undo', () => api.put(key, old), 2600); };
+  let st = null;
+  host.addEventListener('pointerdown', e => { if (!on() || !e.isPrimary) return; const p = at(e); if (!p) return; e.preventDefault(); st = p; try { host.setPointerCapture(e.pointerId); } catch (x){} });
+  host.addEventListener('pointercancel', () => { st = null; });
+  host.addEventListener('pointerup', e => { if (!st || !on()) return; const a = st, p = at(e); st = null; if (!p) return; const L = rows();
+    if (kind() === 'group'){ const i = L.findIndex(q => Math.hypot(q[0] - p.rx, q[1] - p.ry) * p.k < 12); if (i >= 0){ if (L.length < 2) return EC.toast('Keep at least one fastener.'); set(L.filter((_, j) => j !== i)); } else set([...L, [p.x, p.y]]); return; }
+    if (Math.hypot(a.rx - p.rx, a.ry - p.ry) * p.k > 12){ if (a.x !== p.x || a.y !== p.y) set([...L, [a.x, a.y, p.x, p.y]]); return; }
+    const d = q => { const vx = q[2] - q[0], vy = q[3] - q[1], t = Math.max(0, Math.min(1, ((p.rx - q[0]) * vx + (p.ry - q[1]) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(q[0] + t * vx - p.rx, q[1] + t * vy - p.ry); }, i = L.findIndex(q => d(q) * p.k < 12); if (i >= 0){ if (L.length < 2) return EC.toast('Keep at least one weld line.'); set(L.filter((_, j) => j !== i)); } });
+}
+EC.mech = EC.sheets.mech = EC.sheet({app: 'mech', pre: 'm', P, title: 'Machine Design', exName: 'Lecture example', engine: M, draw, expr: '500*9.81', hint: 'Units: N, mm, MPa (N/mm²), N·mm.', after: placing});
+EC.sheets.materials = EC.sheet({app: 'materials', pre: 'mt', P: EC.materials.P, title: 'Materials', hint: 'Units: N, mm, MPa (N/mm²), GPa.'});
+EC.sheets.mecha = EC.sheet({app: 'mecha', pre: 'mk', P: EC.mecha.P, title: 'Mechatronics'});
+EC.sheets.ecalc = EC.sheet({app: 'ecalc', pre: 'ec', P: EC.electric.P, title: 'Electrical calculators'});
 })();

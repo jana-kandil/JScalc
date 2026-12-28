@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const {$, $$} = EC;
-const TITLES = {study: 'Study life', calendar: 'Calendar', home: 'Home', tasks: 'Tasks', courses: 'Courses', focus: 'Focus', stats: 'Stats', room: 'Study room', projects: 'Projects', hub: 'Calculator & tools', me: 'Me', calc: 'Calculator', graph: 'Function Graphs', solve: 'Equation Solver', circuit: 'Logic Circuit Simulator', elec: 'Electric Circuit Solver', notes: 'Notes', mech: 'Machine Design', tools: 'Engineering Tools', dev: 'Developer Tools', lab: 'Lab (MATLAB-style)', sim: 'Arduino Simulator', robo: 'Mobile Robots', plc: 'PLC & Process Control', db: 'Database'};
+const TITLES = {study: 'Study life', calendar: 'Calendar', home: 'Home', tasks: 'Tasks', courses: 'Courses', focus: 'Focus', stats: 'Stats', room: 'Study room', projects: 'Projects', hub: 'Calculator & tools', me: 'Me', calc: 'Calculator', graph: 'Function Graphs', solve: 'Equation Solver', circuit: 'Logic Circuit Simulator', elec: 'Electric Circuit Solver', notes: 'Notes', mech: 'Machine Design', materials: 'Engineering Materials', ecalc: 'Electrical Calculators', mecha: 'Mechatronics', tools: 'Engineering Tools', dev: 'Developer Tools', lab: 'Lab (MATLAB-style)', sim: 'Arduino Simulator', robo: 'Mobile Robots', plc: 'PLC & Process Control', db: 'Database'};
 // the page itself never scrolls (focus changes could shift it and uncover the hidden keyboard sheet)
 { const mn = document.querySelector('main'); if (mn) mn.addEventListener('scroll', () => { if (mn.scrollTop) mn.scrollTop = 0; }); }
 // icon-only buttons get a spoken name from their tooltip; their icons are hidden from screen readers
@@ -12,7 +12,7 @@ document.querySelectorAll('button svg, .pal svg').forEach(s => s.setAttribute('a
 { const sk = document.querySelector('.skip'); if (sk) sk.addEventListener('click', e => { e.preventDefault(); document.getElementById('main').focus(); }); }
 // two groups on the side: "Calculator" (the engineering apps) and "Study life"; each opens as a mind map
 const STUDY = new Set(['study', 'home', 'tasks', 'courses', 'calendar', 'focus', 'stats', 'room', 'projects', 'me']);
-const SHORT = {elec: 'Circuits', circuit: 'Logic', calc: 'Calculator'};
+const SHORT = {materials: 'Materials', ecalc: 'Electrical', elec: 'Circuits', circuit: 'Logic', calc: 'Calculator'};
 EC.go = app => {
   if (!TITLES[app]) app = 'calc';
   const cat = STUDY.has(app) ? 'study' : 'hub';
@@ -30,6 +30,7 @@ EC.go = app => {
   if (app === 'graph') EC.graph.refresh();
   if (app === 'circuit') EC.circuit.show();
   if (app === 'elec') EC.elec.show();
+  if (EC.sheets && EC.sheets[app]) EC.sheets[app].show();
   if (app === 'notes') EC.notes.show();
   if (app === 'lab' && EC.lab) EC.lab.show();
   if (app === 'sim' && EC.sim) EC.sim.show();

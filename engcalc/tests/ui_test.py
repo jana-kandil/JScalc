@@ -24,13 +24,13 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPS = ['hub', 'study']
 STUDY = ['home', 'tasks', 'courses', 'calendar', 'focus', 'stats', 'room', 'projects', 'me']
-ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'mech', 'tools', 'dev', 'lab', 'sim', 'robo', 'plc', 'db']
+ENG = ['calc', 'graph', 'solve', 'circuit', 'elec', 'notes', 'mech', 'materials', 'ecalc', 'mecha', 'tools', 'dev', 'lab', 'sim', 'robo', 'plc', 'db']
 APPS = MAPS + STUDY + ENG
 TITLES = {'home': 'Home', 'tasks': 'Tasks', 'courses': 'Courses', 'focus': 'Focus', 'stats': 'Stats',
           'room': 'Study room', 'projects': 'Projects', 'hub': 'Calculator & tools', 'study': 'Study life', 'calendar': 'Calendar', 'me': 'Me',
           'calc': 'Calculator', 'graph': 'Function Graphs', 'solve': 'Equation Solver',
           'circuit': 'Logic Circuit Simulator', 'elec': 'Electric Circuit Solver',
-          'notes': 'Notes', 'mech': 'Machine Design', 'tools': 'Engineering Tools',
+          'notes': 'Notes', 'mech': 'Machine Design', 'materials': 'Engineering Materials', 'ecalc': 'Electrical Calculators', 'mecha': 'Mechatronics', 'tools': 'Engineering Tools',
           'dev': 'Developer Tools', 'lab': 'Lab (MATLAB-style)', 'sim': 'Arduino Simulator',
           'robo': 'Mobile Robots', 'plc': 'PLC & Process Control', 'db': 'Database'}
 
@@ -128,7 +128,7 @@ def desktop(browser, base):
         check(f'{a}: its group is open', pg.locator(f'#dock .cat.on[data-app="{cat}"]').count() == 1)
         if a in MAPS:
             n = pg.locator(f'#v-{a} .mm-n').count()
-            check(f'{a}: mind map branches', n == (14 if a == 'hub' else 9), str(n))
+            check(f'{a}: mind map branches', n == (len(ENG) if a == 'hub' else 9), str(n))
             ov = pg.evaluate(f"""(() => {{ const ns = [...document.querySelectorAll('#v-{a} .mm-n, #v-{a} .mm-c')].map(e => e.getBoundingClientRect());
               let o = 0; for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++) {{ const p = ns[i], q = ns[j];
               if (p.left < q.right - 2 && q.left < p.right - 2 && p.top < q.bottom - 2 && q.top < p.bottom - 2) o++; }} return o; }})()""")
@@ -585,6 +585,19 @@ void loop(){}`, [{t:'sr595',id:'s',x:100,z:0,p:{}},{t:'ic',id:'i',x:60,z:70,p:{}
         pg.select_option('#mex', opts[0])
         pg.wait_for_timeout(400)
     check('mech: results shown', pg.inner_text('#mres').strip() != '')
+
+    # every example of the formula calculators, on every screen
+    bad = pg.evaluate("""() => { const bad = []; for (const [n, S] of Object.entries(EC.sheets)){ EC.go(n); const v = document.querySelector('#v-' + n); for (const [t, T] of Object.entries(S.P)) for (const i of T.items) i.ex.forEach((e, k) => { const x = S.solveWith(t, i.id, {...e[1]}), h = v.querySelector('.eout').textContent; if (v.querySelector('.msum .err') || !h || /NaN|undefined/.test(x + h)) bad.push(n + '/' + i.id + '/' + k + ': ' + x.slice(0, 80)); const m = v.querySelector('.mout'); if (m.scrollWidth > m.clientWidth + 1) bad.push('too wide ' + n + '/' + i.id); }); } return bad; }""")
+    check('calculators: every example solves and fits', not bad, str(bad)[:400])
+    go(pg, 'ecalc'); pg.click('#ectabs [data-t="dc"]'); pg.click('#ecitems [data-i="ohm"]'); [pg.fill(f'#ecform [data-k="{k}"]', '') for k in 'VIRPt']; pg.fill('#ecform [data-k="R"]', '4.7k'); pg.fill('#ecform [data-k="I"]', '2m'); pg.wait_for_timeout(250)
+    check('electrical: prefixes are read', '9.4' in pg.inner_text('#ecsum') and 'mW' in pg.inner_text('#ecsum'), pg.inner_text('#ecsum'))
+    pg.fill('#ecform [data-k="I"]', ''); pg.wait_for_timeout(250); check('electrical: missing value explained', 'exactly two' in pg.inner_text('#ecsum'), pg.inner_text('#ecsum'))
+    go(pg, 'mech'); pg.evaluate("() => { const S = EC.sheets.mech, t = Object.keys(S.P).find(k => S.P[k].items.some(i => i.draw === 'group')), i = S.P[t].items.find(q => q.draw === 'group'); S.solveWith(t, i.id, {...i.ex[0][1]}); }")
+    n0 = pg.evaluate("EC.sheets.mech.read().pts.length"); pg.click('.mplace [data-pl]'); pg.locator('#mdraw svg').scroll_into_view_if_needed(); bb = pg.locator('#mdraw svg').bounding_box(); pg.mouse.click(bb['x'] + bb['width'] * .6, bb['y'] + bb['height'] * .5); pg.wait_for_timeout(150)
+    n1 = pg.evaluate("EC.sheets.mech.read().pts.length"); check('mech: a tap adds a fastener', n1 == n0 + 1, f'{n0} -> {n1}')
+    cc = pg.locator('#mdraw svg circle').last.bounding_box(); pg.mouse.click(cc['x'] + cc['width'] / 2, cc['y'] + cc['height'] / 2); pg.wait_for_timeout(150); check('mech: a tap on a fastener removes it', pg.evaluate("EC.sheets.mech.read().pts.length") == n0)
+    pg.evaluate("() => { const S = EC.sheets.mech, i = S.P.weld.items.find(q => q.draw === 'weld'); S.solveWith('weld', i.id, {...i.ex[0][1]}); }"); n0 = pg.evaluate("EC.sheets.mech.read().lines.length"); pg.locator('#mdraw svg').scroll_into_view_if_needed(); bb = pg.locator('#mdraw svg').bounding_box()
+    pg.mouse.move(bb['x'] + bb['width'] * .5, bb['y'] + bb['height'] * .35); pg.mouse.down(); pg.mouse.move(bb['x'] + bb['width'] * .5, bb['y'] + bb['height'] * .65, steps=4); pg.mouse.up(); pg.wait_for_timeout(150); check('mech: a drag adds a weld line', pg.evaluate("EC.sheets.mech.read().lines.length") == n0 + 1); pg.click('.mplace [data-pl]')
 
     # mobile robots: every topic solves its first example and draws
     go(pg, 'robo')
