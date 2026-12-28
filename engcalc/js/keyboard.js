@@ -11,7 +11,7 @@ const PAGES = {
     K('1'), K('2'), K('3'), K('+','+',0,'op'), K(',',', ',0,'f'), A('→','right'),
     K('0'), K('.'), K('EXP','e',0,'f'), K('=','=',0,'op'), K('ans','ans',0,'f'), A('↵','enter','eq')]},
   'f(x)': {cols: 6, keys: [
-    K('sin','sin()',1,'f'), K('cos','cos()',1,'f'), K('tan','tan()',1,'f'), K('ln','log()',1,'f'), K('log','log10()',1,'f'), A('⌫','bs'),
+    K('sin','sin()',1,'f'), K('cos','cos()',1,'f'), K('tan','tan()',1,'f'), K('ln','ln()',1,'f'), K('log','log()',1,'f'), A('⌫','bs'),
     K('sin⁻¹','asin()',1,'f'), K('cos⁻¹','acos()',1,'f'), K('tan⁻¹','atan()',1,'f'), K('eˣ','exp()',1,'f'), K('10ˣ','10^',0,'f'), A('AC','clear'),
     K('x²','^2',0,'f'), K('x⁻¹','^-1',0,'f'), K('|x|','abs()',1,'f'), K('n!','!',0,'f'), K('mod',' mod ',0,'f'), A('←','left'),
     K('i','i',0,'f'), K('y','y',0,'f'), K('d/dx','deriv(, x)',4,'f'), K('∫','integ(, x, 0, 1)',11,'f'), K('solve','solve(, x)',4,'f'), A('→','right'),

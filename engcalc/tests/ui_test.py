@@ -652,6 +652,15 @@ def screens(browser, base):
     for q, want in (('5 m + 2', 'plain number'), ('5 V * 2 A to m', 'power'), ('2*(3+', 'not finished'), ('foo+1', 'not defined'), ('[1,2;3,4]*[1,2,3]', '2 columns')):
         pg.fill('#cinp', q); pg.press('#cinp', 'Enter'); check(f'calc: {q} explained', want in pg.locator('#hist .a').last.inner_text(), pg.locator('#hist .a').last.inner_text())
     pg.fill('#cinp', 'Rx = 4.7'); pg.press('#cinp', 'Enter'); pg.click('#cvars summary'); check('calc: variables listed', 'Rx = 4.7' in pg.inner_text('#cvl')); pg.click('#cvl [data-vd="Rx"]'); check('calc: variable removed', 'Rx' not in pg.inner_text('#cvl')); pg.click('#cvars summary')
+    # log is base 10, ln is natural, and calculus keeps the natural log inside
+    bad = pg.evaluate("""() => { const E = EC.evaluate, L2 = Math.LN2, bad = [], near = (q, w) => { let r; try { r = E(q); } catch (e){ return bad.push(q + ': ' + e.message); } if (!(Math.abs(r - w) < 1e-9 * (1 + Math.abs(w)))) bad.push(q + ' = ' + r + ', not ' + w); };
+      near('log(100)', 2); near('ln(e^3)', 3); near('log(8, 2)', 3); near('deriv(2^x, x, 1)', 2 * L2); near('deriv(ln(x), x, 2)', .5); near('deriv(log(x), x, 2)', .5 / Math.LN10); near('deriv(x^x, x, 2)', 4 * (L2 + 1)); near('deriv(log(x, 2), x, 2)', .5 / L2); near('deriv(log10(x), x, 2)', .5 / Math.LN10); near('deriv(x*ln(x), x, 3)', Math.log(3) + 1);
+      near('integ(ln(x), x, 1, e)', 1); near('avg(1, 2, 6)', 3); near('stdev(1, 2, 3)', 1); near('fact(5)', 120); near('(-8)^(1/3)', -2); near('10% of 250', 25); near('det(inv([1e-9, 0; 0, 1e6]))', 1000);
+      const s = E('deriv(ln(x)*x, x)'); if (/log/.test(s) || !/ln/.test(s)) bad.push('derivative text: ' + s); try { E('inv([1, 2; 2, 4])'); bad.push('singular inverse'); } catch (e){}
+      if (!/1\\.609/.test(JSON.stringify(EC.reco.work('ln(5)')))) bad.push('notes ln(5)'); return bad; }""")
+    check('calc: logs, derivatives and helpers', not bad, str(bad))
+    pg.fill('#cinp', 'log(x) = 2'); pg.press('#cinp', 'Enter'); check('calc: log(x) = 2 gives 100', '100' in pg.locator('#hist .a').last.inner_text(), pg.locator('#hist .a').last.inner_text())
+    pg.fill('#cinp', 'e^x = 5'); pg.press('#cinp', 'Enter'); check('calc: exact answer written with ln', 'ln(5)' in pg.locator('#hist .a').last.inner_text(), pg.locator('#hist .a').last.inner_text())
     js = lambda q: pg.evaluate('q => document.querySelector(q).click()', q)  # the on-screen keypad may cover a button
     # solver: widen the range, Taylor with remainder
     go(pg, 'solve'); js('#v-solve [data-tab="eq"]'); pg.fill('#seq', 'e^(x/50) = 20'); pg.fill('#sa', '0'); pg.fill('#sb', '5'); js('#sgo'); check('solve: says no root here', 'No real root' in pg.inner_text('#sout')); js('#swide'); pg.wait_for_timeout(200); js('#swide'); pg.wait_for_timeout(300); check('solve: wider range finds it', '149.786' in pg.inner_text('#sout'), pg.inner_text('#sout'))
@@ -663,8 +672,9 @@ def screens(browser, base):
     tb('table'); pg.fill('#tf', 'x^2'); pg.fill('#ts', '1'); pg.fill('#tstep', '1'); pg.fill('#tn', '3'); pg.fill('#tm', '1.1, 4, 8.1'); js('#tgo'); check('tools: measured against calculated', all(x in pg.inner_text('#tout') for x in ('10.00', '-10.00')), pg.inner_text('#tout'))
     with pg.expect_download() as dl: js('#txlsx')
     import zipfile; z = zipfile.ZipFile(dl.value.path()); check('tools: xlsx file is sound', z.testzip() is None and '<v>8.1</v>' in z.read('xl/worksheets/sheet1.xml').decode())
-    tb('units'); check('tools: electrical quantities', all(x in pg.inner_text('#ucat') for x in ('Voltage', 'Capacitance', 'Charge')))
+    tb('units'); check('tools: every unit converts', pg.evaluate("() => { const c = document.querySelector('#ucat'), bad = []; [...c.options].forEach(o => { c.value = o.value; c.dispatchEvent(new Event('change')); if (/not found|NaN|undefined|null/.test(document.querySelector('#uout').textContent + document.querySelector('#uall').textContent)) bad.push(o.value); }); return bad; }") == []); check('tools: electrical quantities', all(x in pg.inner_text('#ucat') for x in ('Voltage', 'Capacitance', 'Charge')))
     tb('res'); js('[data-nb="5"]'); pg.fill('#rv', '4.99k'); check('tools: five bands', 'Yellow – White – White – Brown – Brown' in pg.inner_text('#rout'), pg.inner_text('#rout')); js('[data-nb="4"]'); pg.fill('#rv', '4.7k'); check('tools: four bands', 'Yellow – Violet – Red – Gold' in pg.inner_text('#rout'), pg.inner_text('#rout'))
+    pg.fill('#rv', '4k7'); check('tools: 4k7', 'Yellow – Violet – Red' in pg.inner_text('#rout')); pg.fill('#rv', '4.7k')
     tb('const'); pg.fill('#tk', '400'); check('tools: thermal voltage at 400 K', '0.034469' in pg.inner_text('#tbody')); pg.fill('#tk', '300')
     # graph: readout under the mouse, picture; shortcuts window; logic share bar
     go(pg, 'graph'); bb = pg.locator('#gcv').bounding_box(); pg.mouse.move(bb['x'] + bb['width'] / 2 + 30, bb['y'] + bb['height'] / 2 - 25); pg.wait_for_timeout(200); check('graph: value under the mouse', 'y1(' in pg.inner_text('#gtip'), pg.inner_text('#gtip'))

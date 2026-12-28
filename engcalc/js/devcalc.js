@@ -552,7 +552,8 @@ function i2c({vdd, cb, mode = 'fast', series = 'E24'}){
 /* ======================================================================
    Expressions -> code
    ====================================================================== */
-const prepExpr = s => String(s).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi').replace(/√/g, 'sqrt').replace(/\bln\s*\(/g, 'log(').replace(/\*\*/g, '^');
+const prepExpr = s => String(s).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi').replace(/√/g, 'sqrt').replace(/\*\*/g, '^').replace(/\blog\s*\(/g, (m, i, t) => { // log(x) is base 10, log(x, b) has its own base
+  let d = 0; for (let k = i + m.length - 1; k < t.length; k++){ const c = t[k]; if ('([{'.includes(c)) d++; else if (')]}'.includes(c)){ if (!--d) break; } else if (c === ',' && d === 1) return m; } return 'log10('; }).replace(/\bln\s*\(/g, 'log(');
 const LANGS = ['python', 'c', 'matlab', 'javascript'];
 const CONSTS = {pi: {python: 'math.pi', c: 'M_PI', matlab: 'pi', javascript: 'Math.PI'}, e: {python: 'math.e', c: 'M_E', matlab: 'exp(1)', javascript: 'Math.E'}, tau: {python: 'math.tau', c: '(2*M_PI)', matlab: '(2*pi)', javascript: '(2*Math.PI)'}, phi: {python: '((1 + math.sqrt(5))/2)', c: '((1 + sqrt(5.0))/2)', matlab: '((1+sqrt(5))/2)', javascript: '((1 + Math.sqrt(5))/2)'}};
 const F1 = {sin: 1, cos: 1, tan: 1, asin: 1, acos: 1, atan: 1, sinh: 1, cosh: 1, tanh: 1, asinh: 1, acosh: 1, atanh: 1, exp: 1, sqrt: 1, cbrt: 1, floor: 1, ceil: 1, round: 1, abs: 1, log10: 1, log2: 1, sign: 1};

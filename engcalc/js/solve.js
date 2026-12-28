@@ -70,7 +70,7 @@ calc(){
     S.f = $('#sf').value; S.x0 = $('#sx0').value; S.ia = $('#sia').value; S.ib = $('#sib').value; S.tn = +$('#stn').value; S.tx = $('#stx').value; save();
     const o = [];
     try{
-      const node = R.parse(EC.prep(S.f)), d1 = R.simplify(R.derivative(node, 'x')), d2 = R.simplify(R.derivative(d1, 'x'));
+      const node = R.parse(EC.prep(S.f)), d1 = EC.derivative(node), d2 = EC.derivative(d1);
       const x0 = +EC.evaluate(S.x0), at = (n, x) => n.compile().evaluate(new Map([...EC.scope, ['x', x]]));
       o.push(`f′(x)  = <b>${esc(d1.toString())}</b>`);
       o.push(`f″(x)  = ${esc(d2.toString())}`);
@@ -81,7 +81,7 @@ calc(){
       const nT = S.tn, up = k => String(k).replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]), bx = x0 === 0 ? 'x' : `(x ${x0 < 0 ? '+' : '−'} ${C(Math.abs(x0))})`, xT = S.tx.trim() ? +EC.evaluate(S.tx) : x0 + .5;
       try {
       let dn = node, fk = 1, sum = 0; const terms = [];
-      for (let k = 0; k <= nT; k++){ const c = at(dn, x0) / fk; if (!isFinite(c)) throw new Error('f or one of its derivatives has no value at x₀, so there is no Taylor series there.'); sum += c * (xT - x0) ** k; if (Math.abs(c) > 1e-12) terms.push(`${k && Math.abs(Math.abs(c) - 1) < 1e-12 ? (c < 0 ? '−' : '') : C(c)}${k ? bx + (k > 1 ? up(k) : '') : ''}`); dn = R.simplify(R.derivative(dn, 'x')); fk *= k + 1; }
+      for (let k = 0; k <= nT; k++){ const c = at(dn, x0) / fk; if (!isFinite(c)) throw new Error('f or one of its derivatives has no value at x₀, so there is no Taylor series there.'); sum += c * (xT - x0) ** k; if (Math.abs(c) > 1e-12) terms.push(`${k && Math.abs(Math.abs(c) - 1) < 1e-12 ? (c < 0 ? '−' : '') : C(c)}${k ? bx + (k > 1 ? up(k) : '') : ''}`); dn = EC.derivative(dn); fk *= k + 1; }
       const ds = dn.toString(), fx = at(node, xT), zero = /^-?0$/.test(ds);
       o.push(`\n<b>Taylor about x₀ = ${C(x0)}</b>, order ${nT}, ${terms.length} non-zero term${terms.length === 1 ? '' : 's'}:`, `P${sub(nT)}(x) = ${terms.join(' + ').replace(/\+ [−-]/g, '− ') || '0'}`,
         zero ? 'Remainder: 0, because the series is exact.' : `Remainder R${sub(nT)}(x) = f⁽${up(nT + 1)}⁾(ξ)/${nT + 1}! · ${bx}${up(nT + 1)},  ξ between x₀ and x`, ...(zero || ds.length > 160 ? [] : [`f⁽${up(nT + 1)}⁾(x) = ${esc(ds)}`]),
@@ -95,7 +95,7 @@ calc(){
     }catch(e){ $('#sout').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   };
   $('#sgo').addEventListener('click', go);
-  $('#splot').addEventListener('click', () => { const f = $('#sf').value; EC.graph.plot(f); try{ EC.graph.plot(R.simplify(R.derivative(R.parse(EC.prep(f)), 'x')).toString()); }catch(e){} EC.go('graph'); });
+  $('#splot').addEventListener('click', () => { const f = $('#sf').value; EC.graph.plot(f); try{ EC.graph.plot(EC.derivative(R.parse(EC.prep(f))).toString()); }catch(e){} EC.go('graph'); });
   go();
 },
 mat(){

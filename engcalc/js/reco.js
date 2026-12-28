@@ -8,7 +8,7 @@
 (function(){
 'use strict';
 const R = EC.reco = {};
-const NER = () => window.nerdamer, MS = () => window.mathsteps, M = () => EC.M();
+const NER = () => window.nerdamer, MS = () => window.mathsteps, M = () => (EC.pureM || EC.M)(); // natural log, like nerdamer
 
 /* ---------------- reading ---------------- */
 const API = 'https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8';

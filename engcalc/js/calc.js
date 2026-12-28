@@ -25,6 +25,8 @@ function extras(r){
   }
   return x;
 }
+// nerdamer and the handwriting engine know only the natural log
+const nat = q => EC.dev.prepExpr(EC.prep(q)).replace(/\blog10\(/g, '(1/log(10))*log(');
 // ---------- what went wrong, in plain words ----------
 const DIM = {MASS: 'mass', LENGTH: 'length', TIME: 'time', CURRENT: 'current', TEMPERATURE: 'temperature', VOLTAGE: 'voltage', ELECTRIC_RESISTANCE: 'resistance', ELECTRIC_CAPACITANCE: 'capacitance', ELECTRIC_INDUCTANCE: 'inductance', ELECTRIC_CHARGE: 'charge', POWER: 'power', ENERGY: 'energy', FORCE: 'force', PRESSURE: 'pressure', FREQUENCY: 'frequency', SURFACE: 'area', VOLUME: 'volume', ANGLE: 'angle'};
 const kind = s => { try { const u = EC.R.unit(s.trim().replace(/^[-\d.e+]*\s*/, '1 ')); const b = u.units.length === 1 && u.units[0].power === 1 && u.units[0].unit.base; return b && DIM[b.key] || null; } catch (e){ return null; } };
@@ -76,10 +78,10 @@ function run(){
     // an equation in one unknown typed straight in ("2x + 1 = 7"): solve it instead of failing
     const m = /Undefined symbol ([a-z])\b/.exec(e.message);
     if (m && /[^=<>!]=[^=]/.test(q) && EC.reco){ // exact answers from nerdamer (any single unknown)
-      try { const r = EC.reco.work(EC.prep(q)); if (r && r.kind === 'equation' && r.write && r.write.length) item = {q, a: r.write.join(',  '), x: []}; else if (r && r.kind === 'equation' && r.complex && r.complex.length) item = {q, a: `no real solution (${r.complex.map(c => `${r.v} = ${c}`).join(', ')})`, x: []}; } catch (e2) {}
+      try { const r = EC.reco.work(nat(q)); if (r && r.kind === 'equation' && r.write && r.write.length) item = {q, a: r.write.join(',  ').replace(/\blog\(/g, 'ln('), x: []}; else if (r && r.kind === 'equation' && r.complex && r.complex.length) item = {q, a: `no real solution (${r.complex.map(c => `${r.v} = ${c}`).join(', ')})`, x: []}; } catch (e2) {}
     }
     if (item.err && m && /[^=<>!]=[^=]/.test(q) && EC.ink){
-      try { const r = EC.ink.solveEq(EC.prep(q).replace(/\s+/g, '')); if (r.ans && r.ans.length) item = {q, a: r.ans.map(x => `${r.v} = ${EC.ink.frac(x)}`).join(',  '), x: []}; else if (r.complex) item = {q, a: `no real solution (${r.v} = ${EC.ink.fmt(r.complex[0])} ± ${EC.ink.fmt(r.complex[1])}i)`, x: []}; } catch (e2) {}
+      try { const r = EC.ink.solveEq(nat(q).replace(/\s+/g, '')); if (r.ans && r.ans.length) item = {q, a: r.ans.map(x => `${r.v} = ${EC.ink.frac(x)}`).join(',  '), x: []}; else if (r.complex) item = {q, a: `no real solution (${r.v} = ${EC.ink.fmt(r.complex[0])} ± ${EC.ink.fmt(r.complex[1])}i)`, x: []}; } catch (e2) {}
     }
   }
   H.push(item); if (H.length > 120) H = H.slice(-120);

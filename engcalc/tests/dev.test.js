@@ -153,6 +153,7 @@ ok('python power', /x\*\*2/.test(X('x^2 + 1', 'python')));
 ok('c pow', /pow\(x, 2\.0\)/.test(X('x^2 + 1', 'c')));
 ok('matlab elementwise', /x\.\^2/.test(X('x^2 + 1', 'matlab')));
 ok('js -(x**2)', /-\(x\*\*2\)/.test(X('-x^2', 'javascript')));
+ok('log is base 10', /math\.log10\(x\)/.test(X('log(x)', 'python')) && /math\.log\(x, 2/.test(X('log(x, 2)', 'python')) && /log10\(abs\(x\)\) \+ math\.log\(x\)|math\.log10\(abs\(x\)\) \+ math\.log\(x\)/.test(X('log(abs(x)) + ln(x)', 'python')), X('log(abs(x)) + ln(x)', 'python').slice(0, 200));
 ok('ln -> log', /math\.log\(x\)/.test(X('ln(x)', 'python')));
 ok('f(t) name', /def f\(t\)/.test(X('f(t) = t^2', 'python')));
 ok('two variables', /def f\(x, y\)/.test(X('x*y + y', 'python')));
@@ -162,7 +163,7 @@ const EX = ['sin(x)^2 + cos(x)^2', 'x^3 - 6x^2 + 11x - 6', 'exp(-x/2) * cos(3x)'
 EX.forEach(s => {
   const code = X(s, 'javascript').replace(/^for .*$/m, '');
   const f = new Function(code + '\nreturn f;')();
-  const ref = math.compile(s);
+  const ref = math.compile(D.prepExpr(s));
   [0.3, 1.7, 2.2].forEach(x => { const want = ref.evaluate({x}); if (typeof want === 'number' && isFinite(want)) near(`JS ${s} @${x}`, f(x), want, 1e-9); });
 });
 // compile and run C and Python, compare with math.js
@@ -171,13 +172,13 @@ if (has('gcc')) EX.forEach((s, k) => {
   fs.writeFileSync(src, X(s, 'c'));
   try { execFileSync('gcc', ['-std=c99', '-Wall', '-Werror', '-o', bin, src, '-lm'], {stdio: 'pipe'}); } catch (e) { ok(`C compiles: ${s}`, false, String(e.stderr)); return; }
   const lines = execFileSync(bin).toString().trim().split('\n');
-  lines.forEach(L => { const [x, y] = L.split(' ').map(Number); const want = math.evaluate(s, {x}); if (typeof want === 'number' && isFinite(want)) near(`C ${s} @${x}`, y, want, 1e-9); });
+  lines.forEach(L => { const [x, y] = L.split(' ').map(Number); const want = math.evaluate(D.prepExpr(s), {x}); if (typeof want === 'number' && isFinite(want)) near(`C ${s} @${x}`, y, want, 1e-9); });
 });
 else console.log('(gcc not found: C checks skipped)');
 if (has('python3')) EX.forEach((s, k) => {
   const src = path.join(TMP, `f${k}.py`); fs.writeFileSync(src, X(s, 'python'));
   let out; try { out = execFileSync('python3', ['-I', src], {stdio: 'pipe'}).toString().trim(); } catch (e) { ok(`Python runs: ${s}`, false, String(e.stderr).slice(-300)); return; }
-  out.split('\n').forEach(L => { const [x, y] = L.split(' ').map(Number); const want = math.evaluate(s, {x}); if (typeof want === 'number' && isFinite(want)) near(`Py ${s} @${x}`, y, want, 1e-9); });
+  out.split('\n').forEach(L => { const [x, y] = L.split(' ').map(Number); const want = math.evaluate(D.prepExpr(s), {x}); if (typeof want === 'number' && isFinite(want)) near(`Py ${s} @${x}`, y, want, 1e-9); });
 });
 else console.log('(python3 not found: Python checks skipped)');
 // equations: Newton in C / Python / JS finds the root our solver finds

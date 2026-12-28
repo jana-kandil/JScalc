@@ -247,13 +247,21 @@ const ratOf = y => {
   }
   return null;
 };
+/* Symbolic work runs on an untouched math.js, where log means the natural log: d/dx 2^x contains log(2), and with the
+   base-10 log above that constant would come out as 0.301. So ln and log are translated on the way in and on the way out. */
+const PR = math.create(math.all), PD = math.create(math.all); PD.import(ov, {override: true});
+EC.pureM = () => EC.angle === 'deg' ? PD : PR; EC.pure = PR;
+const isF = (n, f, k) => n.type === 'FunctionNode' && n.fn && n.fn.name === f && (k == null || n.args.length === k);
+const toNat = n => isF(n, 'ln', 1) ? new PR.FunctionNode('log', n.args.map(a => a.transform(toNat))) : isF(n, 'log', 1) || isF(n, 'log10', 1) ? new PR.FunctionNode('log', [n.args[0].transform(toNat), new PR.ConstantNode(10)]) : n;
+const fromNat = n => isF(n, 'log', 1) ? new PR.FunctionNode('ln', n.args.map(a => a.transform(fromNat))) : isF(n, 'log', 2) && String(n.args[1]) === '10' ? new PR.FunctionNode('log', [n.args[0].transform(fromNat)]) : n;
+EC.derivative = (node, v = 'x') => R.parse(PR.simplify(PR.derivative(PR.parse(node.toString()).transform(toNat), v)).transform(fromNat).toString());
 function makeFns(){
   const val = (node, scope) => node.compile().evaluate(scope);
   const subScope = (scope, v, x) => { const s = new Map(EC.scope); try{ if (scope && scope.forEach) scope.forEach((val, key) => s.set(key, val)); }catch(e){} s.set(v, x); return s; };
   const exprOf = n => (n.type === 'OperatorNode' && n.fn === 'equal') ? new R.OperatorNode('-', 'subtract', [n.args[0], n.args[1]]) : n;
   function deriv(args, M, scope){
     const v = args[1] ? args[1].name : 'x';
-    const d = R.simplify(R.derivative(args[0], v));
+    const d = EC.derivative(args[0], v);
     if (args[2]){ const x0 = val(args[2], scope); return d.compile().evaluate(subScope(scope, v, x0)); }
     return d.toString();
   }
@@ -314,10 +322,10 @@ function makeFns(){
     try{
       const a = A && A.toArray ? A.toArray() : A;
       if (Array.isArray(a) && Array.isArray(a[0]) && a.length === a[0].length){
-        const n = a.length;
-        const sc = Math.max(0, ...a.flat().map(v => Math.abs(typeof v === 'number' ? v : v && typeof v.re === 'number' ? Math.hypot(v.re, v.im) : 0)));
+        // against the product of the row lengths (Hadamard's bound), so rows of very different size, such as nF next to kΩ, are not called singular
+        const mag = v => typeof v === 'number' ? Math.abs(v) : v && typeof v.re === 'number' ? Math.hypot(v.re, v.im) : 0, sc = a.reduce((s, r) => s * Math.hypot(...r.map(mag)), 1);
         const d = R.det(A), dm = Math.abs(typeof d === 'number' ? d : d && typeof d.re === 'number' ? Math.hypot(d.re, d.im) : 0);
-        singular = !(dm > 1e-14 * Math.pow(sc || 1, n));
+        singular = !(dm > 1e-14 * sc);
       }
     }catch(e){}
     if (singular) throw new Error('Cannot calculate inverse, determinant is zero');
@@ -336,7 +344,7 @@ function makeFns(){
   // the names people type that mathjs spells differently
   function stdev(...a){ return R.std(...a); }
   function fact(x){ return R.factorial(x); }
-  function avg(x){ return R.mean(x); }
+  function avg(...a){ return R.mean(...a); }
   [deriv, integ, solve, lim].forEach(f => f.rawArgs = true);
   const fns = {deriv, integ, solve, lim, par, db, log, ln, pow, inv, unit, stdev, fact, avg};
   R.import(fns, {override: true}); D.import(fns, {override: true});
@@ -348,7 +356,8 @@ EC.evaluate = src => {
   let s = prep(src).trim();
   if (!s) return undefined;
   // a lone '=' that is not an assignment becomes equality (e.g. inside solve)
-  const isAssign = /^\s*[A-Za-z_]\w*\s*(\([^()]*\))?\s*=(?!=)/.test(s);
+  const isAssign = /^\s*[A-Za-z_]\w*\s*(\([^()]*\))?\s*=(?!=)/.test(s)
+    && !(/^\s*(\w+)\s*\(/.test(s) && typeof R[/^\s*(\w+)/.exec(s)[1]] === 'function'); // log(x) = 2 is an equation, not a new meaning for log
   if (!isAssign) s = s.replace(/(?<![=<>!])=(?!=)/g, '==');
   const res = EC.M().evaluate(s, EC.scope);
   if (res && res.entries && res.isResultSet) return res.entries[res.entries.length - 1];
