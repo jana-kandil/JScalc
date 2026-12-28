@@ -21,6 +21,8 @@ M.f = f;
 const ceilTo = (x, s) => Math.ceil(x / s - 1e-9) * s;
 M.ceilTo = ceilTo;
 const step = (t, ...l) => [t, l.flat()];
+const has = x => typeof x === 'number' && isFinite(x);
+const fail = m => { throw new Error(m); };
 
 /* ======================= 1. POWER SCREWS / INCLINED PLANE ======================= */
 // coefficient of friction from the angle at which a block just slides
@@ -45,6 +47,15 @@ M.screw = v0 => {
   const m1 = v0.mu / Math.cos(rad(half)), r = screwSq({...v0, mu: m1}); r.steps.unshift(step('Effective friction of the sloped thread', `Half the thread angle: ${half}°`, `μ′ = μ / cos ${half}° = ${f(v0.mu)} / ${f(Math.cos(rad(half)))} = <b>${f(m1)}</b>, used as μ below`));
   if (r.ans.muCrit != null) r.ans.muCrit *= Math.cos(rad(half)); return r; };
 const screwSq = ({W, p, D, mu, starts = 1, R = 0, muc = 0, Rc = 0}) => {
+  // zero or missing values have no answer: refuse them instead of printing α = 90° and an efficiency of −3×10¹⁷ %
+  if (!has(W) || !(W > 0)) fail('Enter the load W, greater than zero.');
+  if (!has(p) || !(p > 0)) fail('The pitch p must be greater than zero.');
+  if (!has(D) || !(D > 0)) fail('The mean diameter D must be greater than zero.');
+  if (!has(mu) || mu < 0) fail('Enter the thread friction μ (0 or more).');
+  if (!has(starts) || !(starts >= 1)) fail('The number of starts must be 1 or more.');
+  if (has(R) && R < 0) fail('The handle radius R cannot be negative (leave it empty when there is no handle).');
+  if (has(muc) && muc < 0) fail('The collar friction μc must be 0 or more.');
+  if (has(muc) && muc > 0 && !(Rc > 0)) fail('Give the collar mean radius Rc with the collar friction μc.');
   const L = p * starts;
   const alpha = deg(Math.atan(L / (PI * D))), phi = deg(Math.atan(mu));
   const Fr = W * Math.tan(rad(alpha + phi)), Fl = W * Math.tan(rad(phi - alpha));
